@@ -14,3 +14,8 @@ Third-party material in this repository, under its own license:
     transformer/protocols/vendors/sitaware/app6d_control_measures.py
     Made from the XML of Esri's joint-military-symbology-xml
     https://github.com/Esri/joint-military-symbology-xml, Apache License 2.0
+
+  * ASTERIX category specifications (.ast files)
+    docs/references/asterix-specs/
+    Copyright (c) Zoran Bosnjak and contributors
+    https://github.com/zoranbosnjak/asterix-specs, BSD 3-Clause License (LICENSE in that folder)

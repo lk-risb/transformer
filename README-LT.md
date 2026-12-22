@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![ATAK](https://img.shields.io/badge/ATAK-CoT-4c9a4c)](https://tak.gov/)
 [![SitaWare](https://img.shields.io/badge/SitaWare-NVG%202.0-6c5ce7)](https://systematic.com/)
-[![ASTERIX](https://img.shields.io/badge/ASTERIX-27%20categories-0a7ea4)](https://www.eurocontrol.int/asterix)
+[![ASTERIX](https://img.shields.io/badge/ASTERIX-39%20categories-0a7ea4)](https://www.eurocontrol.int/asterix)
 [![SAPIENT](https://img.shields.io/badge/SAPIENT-BSI%20Flex%20335-8a2be2)](https://www.gov.uk/government/publications/sapient-autonomy-and-sensor-integration)
 [![Secrets](https://img.shields.io/badge/secrets-gitleaks-blue)](SECURITY.md)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue)](https://www.apache.org/licenses/LICENSE-2.0)
@@ -18,8 +18,10 @@
 Maršrutas (`.route.json` failas) nurodo, kokį šaltinį skaityti, kuris protokolo modulis jį dekoduoja, kokios patikros vykdomos ir kur keliauja
 rezultatas. In English: [README.md](README.md).
 
-**Protokolai:** ASTERIX (28 kategorijos), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML ir JSON), NVG 2.0, CAP, GeoJSON, JSON,
+**Protokolai:** ASTERIX (39 kategorijos: visos, kurių specifikacija vieša), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML ir JSON), NVG 2.0, CAP, GeoJSON, JSON,
 MQTT JSON, AARTOS, misijų maršrutai, sensorių būsena, kamerų vietos.
+
+Pagal ką parašytas kiekvienas protokolas ir kiek juo galima pasikliauti: [docs/references](docs/references/README.md).
 
 ## Diegimas
 

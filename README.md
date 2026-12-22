@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![ATAK](https://img.shields.io/badge/ATAK-CoT-4c9a4c)](https://tak.gov/)
 [![SitaWare](https://img.shields.io/badge/SitaWare-NVG%202.0-6c5ce7)](https://systematic.com/)
-[![ASTERIX](https://img.shields.io/badge/ASTERIX-27%20categories-0a7ea4)](https://www.eurocontrol.int/asterix)
+[![ASTERIX](https://img.shields.io/badge/ASTERIX-39%20categories-0a7ea4)](https://www.eurocontrol.int/asterix)
 [![SAPIENT](https://img.shields.io/badge/SAPIENT-BSI%20Flex%20335-8a2be2)](https://www.gov.uk/government/publications/sapient-autonomy-and-sensor-integration)
 [![Secrets](https://img.shields.io/badge/secrets-gitleaks-blue)](SECURITY.md)
 [![License](https://img.shields.io/badge/License-Apache--2.0-blue)](https://www.apache.org/licenses/LICENSE-2.0)
@@ -16,10 +16,12 @@
 </div>
 
 A route (a `.route.json` file) says which source to read, which protocol module decodes it, which checks run and where the result goes.
-Lietuviškai: [README.lt.md](README.lt.md).
+Lietuviškai: [README-LT.md](README-LT.md).
 
-**Protocols:** ASTERIX (28 categories), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML and JSON), NVG 2.0, CAP, GeoJSON, JSON,
+**Protocols:** ASTERIX (39 categories: all with a public specification), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML and JSON), NVG 2.0, CAP, GeoJSON, JSON,
 MQTT JSON, AARTOS, mission routes, sensor health, camera sites.
+
+What each protocol was written from, and how far to trust it: [docs/references](docs/references/README.md).
 
 ## Install
 
