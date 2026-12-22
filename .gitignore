@@ -1,0 +1,29 @@
+# Never commit a private key, a certificate or an unencrypted secret.
+*.key
+*.pem
+*.crt
+.env
+.env.*
+*.bak
+*.bak-*
+
+# Python environment and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Generated protobuf bindings (tools/generate_protobuf.py) and runtime state (counters the Zenoh helpers write)
+transformer/generated/
+*_pb2.py
+state/
+
+# Commit message notes (written by the agent, used by the owner when committing)
+docs/COMMIT_MSG.txt
+
+# Agent notes (local only)
+CLAUDE.md
+AGENTS.md
+.claude/

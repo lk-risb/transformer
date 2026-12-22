@@ -1,0 +1,13 @@
+title = "transformer gitleaks config"
+
+# Use gitleaks' maintained default ruleset as the base.
+[extend]
+useDefault = true
+
+# "key_source_env" in a route file is the NAME of an environment variable that holds a Zenoh key, not a value
+# (STANAG4586_ZENOH_RAW and STANAG5516_ZENOH_RAW are reported as generic-api-key without this).
+# One `[allowlist]` table on purpose: gitleaks 8.16 ignores `[[allowlists]]`, and 8.30 refuses both forms together.
+[allowlist]
+description = "a route file names an environment variable, it does not hold its value"
+regexTarget = "line"
+regexes = ['''"key_source_env":\s*"[A-Z0-9_]+"''']

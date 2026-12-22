@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Make a signed release tag and push it. Run on YOUR machine: the signing key stays here (never in CI, never on the git server).
+#
+#   tools/release.sh [major|minor|patch] [--yes] [--dry-run]
+#
+# Checks first: clean tree, on main, up to date with the remote, a signing key is configured, the tests pass, tools/check-shared.sh passes when
+# it exists. The tests are this repo's own tools/release-test.sh when that is executable, else the default below (pytest); RELEASE_TEST_CMD
+# overrides both. Then: next version from the last v* tag (patch by default; v0.1.0 when there is none),
+# a signed tag (git tag -s), the tag verified against the allowed-signers line made from your public key, and one push of main plus the tag
+# (RELEASE_REMOTE, default origin). It prints the allowed_signers line every gateway and edge needs once.
+#
+# One-time setup (SSH signing):  ssh-keygen -t ed25519 -f ~/.ssh/efdi_release -C you@example
+#                                git config --global gpg.format ssh; git config --global user.signingkey ~/.ssh/efdi_release.pub
+set -euo pipefail
+
+bump="patch"
+yes=0
+dry=0
+for arg in "$@"; do
+    case "$arg" in
+        major|minor|patch) bump="$arg" ;;
+        --yes) yes=1 ;;
+        --dry-run) dry=1 ;;
+        *) echo "usage: tools/release.sh [major|minor|patch] [--yes] [--dry-run]" >&2; exit 2 ;;
+    esac
+done
+remote="${RELEASE_REMOTE:-origin}"
+cd "$(git rev-parse --show-toplevel)"
+
+die() { echo "release: $*" >&2; exit 1; }
+
+[ "$(git rev-parse --abbrev-ref HEAD)" = main ] || die "not on main"
+[ -z "$(git status --porcelain --untracked-files=no)" ] || die "the working tree has uncommitted changes"
+git fetch -q "$remote" main --tags || die "cannot fetch $remote"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "$remote/main")" ] || {
+    git merge-base --is-ancestor "$remote/main" HEAD || die "main is behind or has diverged from $remote/main"
+    echo "release: main is ahead of $remote/main; it will be pushed together with the tag" >&2
+}
+
+key="$(git config user.signingkey || true)"
+if [ "$(git config gpg.format || true)" != ssh ] || [ -z "$key" ]; then die "no SSH signing key: git config gpg.format ssh; git config user.signingkey <path to .pub>"; fi
+pub="$key"; [ -f "$pub" ] || die "signing key file not found: $pub"
+case "$pub" in
+  *.pub) ;;
+  *) if [ -f "$pub.pub" ]; then pub="$pub.pub"; else die "give user.signingkey as the .pub file"; fi ;;
+esac
+
+echo "release: running the checks..."
+out="$(mktemp)"
+if [ -n "${RELEASE_TEST_CMD:-}" ]; then
+    bash -c "$RELEASE_TEST_CMD" >"$out" 2>&1 || { tail -n 25 "$out" >&2; rm -f "$out"; die "tests failed"; }
+elif [ -x tools/release-test.sh ]; then
+    # A repo's own checks. Any "skipped" refuses the tag here too: they run tools other than pytest, so the word alone is enough.
+    tools/release-test.sh >"$out" 2>&1 || { tail -n 25 "$out" >&2; rm -f "$out"; die "tests failed (last lines above)"; }
+    if grep -qiw skipped "$out"; then { grep -iw skipped "$out" || true; } | head -n 15 >&2; rm -f "$out"; die "checks were skipped: a skipped test is not a pass (reasons above)"; fi
+else
+    py=python3; [ -x compose/zenoh-admin/.venv/bin/python ] && py=compose/zenoh-admin/.venv/bin/python
+    # The opt-in end-to-end tests (real routers in docker) run for a release; a skipped test is not a pass, so any skip refuses the tag (no switch).
+    # The admin-database test needs a disposable PostgreSQL: start one in docker for the run (port and credentials are throwaway) and remove it after.
+    pg=""
+    if [ -f tests/test_admin_db.py ] && command -v docker >/dev/null 2>&1; then
+        pg="efdi-release-pg-$$"
+        if docker run -d --rm --name "$pg" -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=admin -p 127.0.0.1:15434:5432 postgres:18@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280 >/dev/null 2>&1; then
+            for _ in $(seq 1 30); do docker exec "$pg" pg_isready -U test -d admin >/dev/null 2>&1 && break; sleep 1; done
+            export EFDI_TEST_POSTGRES=1 ZENOH_ADMIN_DB_USER=test ZENOH_ADMIN_DB_PASSWORD=test ZENOH_ADMIN_DB_ADDRESS=127.0.0.1:15434
+        else pg=""; fi
+    fi
+    trap '[ -z "${pg:-}" ] || docker rm -f "$pg" >/dev/null 2>&1' EXIT
+    # --color=no: a host that forces colour (PY_COLORS/FORCE_COLOR) put codes before SKIPPED, the grep below found nothing, and with
+    # pipefail the script ended right there with no message (seen on the gateway, 2026-11-30). The `|| true` keeps the listing from
+    # deciding the exit in any case.
+    test_dirs=(tests); [ -d transformer/tests ] && test_dirs+=(transformer/tests)      # transformer/: the program shared with partners, with its own tests
+    EFDI_E2E=1 "$py" -m pytest "${test_dirs[@]}" -q -rs --color=no -p no:cacheprovider >"$out" 2>&1 || { tail -n 25 "$out" >&2; rm -f "$out"; die "tests failed (last lines above)"; }
+    if grep -qE '[0-9]+ skipped' "$out"; then { grep -E 'SKIPPED' "$out" || true; } | head -n 15 >&2; rm -f "$out"; die "tests were skipped: a skipped test is not a pass (reasons above)"; fi
+fi
+rm -f "$out"
+[ ! -x tools/check-shared.sh ] || [ -n "${RELEASE_TEST_CMD:-}" ] || tools/check-shared.sh >/dev/null || die "tools/check-shared.sh found differences"
+
+last="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)"
+if [ -z "$last" ]; then
+    next="v0.1.0"
+else
+    IFS=. read -r major minor patch <<< "${last#v}"
+    case "$bump" in major) next="v$((major + 1)).0.0" ;; minor) next="v${major}.$((minor + 1)).0" ;; *) next="v${major}.${minor}.$((patch + 1))" ;; esac
+fi
+git rev-parse -q --verify "refs/tags/$next" >/dev/null && die "tag $next already exists"
+line="$(git config user.email || echo release@efdi) namespaces=\"git\" $(cut -d' ' -f1,2 "$pub")"
+
+echo "release: $(git rev-parse --short HEAD) -> $next (last: ${last:-none})"
+[ "$dry" = 1 ] && { echo "release: dry run, nothing tagged or pushed"; exit 0; }
+if [ "$yes" != 1 ]; then
+    read -r -p "Sign $next and push main and the tag to $remote? [y/N] " answer
+    [ "$answer" = y ] || die "cancelled"
+fi
+
+git tag -s "$next" -m "$next"
+signers="$(mktemp)"; trap 'rm -f "$signers"; [ -z "${pg:-}" ] || docker rm -f "$pg" >/dev/null 2>&1' EXIT
+printf '%s\n' "$line" > "$signers"
+git -c "gpg.ssh.allowedSignersFile=$signers" verify-tag "$next" >/dev/null 2>&1 || { git tag -d "$next" >/dev/null; die "the new tag does not verify against your key; tag removed"; }
+git push "$remote" main "$next"
+echo "release: $next signed and pushed."
+[ ! -x tools/schema-baseline.py ] || echo "next: run tools/schema-baseline.py and commit tests/fixtures/schema-baseline.json (the schema the next upgrade starts from)."
+echo "allowed_signers line (enter it once on a gateway's Fleet page, Release signers; the edge routers get it from there):"
+echo "$line"
