@@ -6,7 +6,7 @@ Protobuf messages between sensor or effector nodes and a fusion node. The code d
 
 | Source | Version | Licence |
 |---|---|---|
-| [dstl/SAPIENT-Proto-Files](https://github.com/dstl/SAPIENT-Proto-Files), copied to [`sapient_msg/`](../../../transformer/protocols/vendors/sapient/sapient_msg/) | BSI Flex 335 v2.0 | Apache-2.0 |
+| [dstl/SAPIENT-Proto-Files](https://github.com/dstl/SAPIENT-Proto-Files), copied to [`sapient_msg/`](../../../protocols/vendors/sapient/sapient_msg/) | BSI Flex 335 v2.0 | Apache-2.0 |
 
 Do not edit the copied `.proto` files. Copy them again from the source.
 

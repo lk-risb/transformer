@@ -1,5 +1,5 @@
-"""Make the transformer importable and its protobuf bindings present, wherever this folder sits (the transformer repository, or the
-transformer/ folder of EFDI-Gateway, EFDI-Edge or EFDI-Allies). The bindings are not committed: a fresh checkout compiles them into
+"""Make the transformer importable and its protobuf bindings present, wherever this repository is checked out (alone, or as
+the submodule transformer/ of another one). The bindings are not committed: a fresh checkout compiles them into
 generated/ beside this folder on the first run."""
 import importlib
 import os
@@ -10,7 +10,7 @@ import tempfile
 
 os.environ.setdefault("EFDI_STATS_DIR", os.path.join(tempfile.gettempdir(), "efdi-test-stats"))      # not the user's own state directory
 
-HERE = pathlib.Path(__file__).resolve().parents[1]          # the transformer/ folder
+HERE = pathlib.Path(__file__).resolve().parents[1]          # the root of this repository
 for _sub in ("generated", "control", "."):
     if str(HERE / _sub) not in sys.path:
         sys.path.insert(0, str(HERE / _sub))

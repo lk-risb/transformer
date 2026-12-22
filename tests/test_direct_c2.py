@@ -1,4 +1,4 @@
-"""Direct mode (transformer/direct.py): routes and C2 systems straight to TAK Server and SitaWare HQ, no Zenoh.
+"""Direct mode (direct.py): routes and C2 systems straight to TAK Server and SitaWare HQ, no Zenoh.
 
 Everything here runs against local fakes on 127.0.0.1: a fake TAK Server (plain TCP, and TLS that requires a client certificate made by a
 throwaway CA in the test), a fake SitaWare NVG export over HTTP, and the NVG feed read over HTTP. The direct-mode process runs with an import
@@ -28,7 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-PYTHONPATH = os.pathsep.join(str(ROOT / part) for part in (".", "control", "generated"))      # ROOT is the transformer/ folder
+PYTHONPATH = os.pathsep.join(str(ROOT / part) for part in (".", "control", "generated"))      # ROOT is the root of this repository
 NVG_NS = "{https://tide.act.nato.int/schemas/2012/10/nvg}"
 BLOCK_ZENOH = """
 import sys

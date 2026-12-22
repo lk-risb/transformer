@@ -17,7 +17,7 @@ seriously and fixed by severity.
 
 ## Scope
 
-The engine (`transformer/engine.py`, `checks.py`, `fabric.py`), the protocol modules under `transformer/protocols/` and their route
+The engine (`engine.py`, `checks.py`, `fabric.py`), the protocol modules under `protocols/` and their route
 files. In scope: a payload that crashes or hangs a decoder, an XML document that expands or reads a file (the XML decoders use
 `defusedxml`), a record that gets past a privacy transform (`radar_privacy`, `sensor_privacy`) with the fields it must remove, an echo
 guard that can be bypassed, a committed credential.

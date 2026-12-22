@@ -69,4 +69,4 @@ and check that your sensor uses the same edition.
 - CAT-017 I017/045: the specification file states LSB 180/2^25 and a range of +-90/+-180 degrees. Both cannot hold in 24 bits. The code uses 180/2^23.
   Check this against the EUROCONTROL text or a real feed before you rely on CAT-017 positions.
 - CAT-048 reports are polar, measured from the radar. CAT-034 item I034/120 carries the radar position.
-- A spec update is a new `.ast` file under `specs/catNNN/` in the upstream repository. `tools/asterix-spec-vectors.py` in EFDI-Gateway builds test vectors from these files.
+- A spec update is a new `.ast` file under `specs/catNNN/` in the upstream repository. `tools/asterix-spec-vectors.py` builds test vectors from these files.

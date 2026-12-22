@@ -51,4 +51,4 @@ A vector says what `decode()` must return for one input. Two kinds, named in eac
 Independent vectors (hand-built, built from the specification files, or external from goat-transformers) exist for: the ASTERIX categories above, CAT-004 (alive
 message), CAT-034, CoT (one), GeoJSON (one), NVG (one), SAPIENT (the external detection report and a hand-written one: position, altitude, confidence, ids; and the ENU velocity with the units from a registration sent first, in m/s and in km/h: the vector file may carry `before_hex` frames for the same decoder), CAP (one polygon). Everything else is characterization only: aartos,
 camera_sites, ffi, stanag4586/4607/4609/5516, cat240 round trip, NFFI, JSON CoT, mission-route, sensor-health, MQTT, generic JSON. For those the only
-independent source would be a vendor document or captured traffic that is not in hand; the NFFI notes in EFDI-Allies docs/references hold no sample bytes.
+independent source would be a vendor document or captured traffic that is not in hand; the NFFI notes in docs/references hold no sample bytes.

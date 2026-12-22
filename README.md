@@ -35,49 +35,49 @@ python3 -m venv .venv
 .venv/bin/pytest -q
 ```
 
-The first test run builds the protobuf bindings in `transformer/generated/`.
+The first test run builds the protobuf bindings in `generated/`.
 
 ## Run without Zenoh
 
 Straight from a sensor to TAK Server and SitaWare HQ:
 
 ```sh
-export PYTHONPATH=transformer/control:transformer/generated
-.venv/bin/python transformer/direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
+export PYTHONPATH=control:generated
+.venv/bin/python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
 ```
 
 - `ROUTE@SOURCE` is a socket the route names (`cat48@udp_listen`), or `tcp_listen:PORT` / `udp_listen:PORT` for any route.
 - `--from tak,sitaware` reads from them too. Nothing goes back to the system it came from.
 - `--merge` gives one marker to one object: two radars on the same target, or a radar track and an aircraft with the same ICAO address or squawk.
 
-Every setting is in [transformer/README.md](transformer/README.md). Tested against stand-ins only, not against a real TAK Server or SitaWare HQ.
+Every setting is in [docs/running.md](docs/running.md). Tested against stand-ins only, not against a real TAK Server or SitaWare HQ.
 
 ## Run on Zenoh
 
 ```sh
-.venv/bin/python transformer/main.py cot cat48@zenoh
+.venv/bin/python main.py cot cat48@zenoh
 ```
 
 It connects to `ZENOH_LOCAL_ENDPOINT` (default `tcp/127.0.0.1:7448`) and publishes each track as JSON, SAPIENT and protobuf.
 
 ## Add a protocol
 
-Add a folder under `transformer/protocols/vendors/`; the engine is not edited.
+Add a folder under `protocols/vendors/`; the engine is not edited.
 
 1. `<protocol>.py` with `decode(data, origin) -> [(record, hints)]` and, where it has one, `encode(...)`. Pure code: no sockets, keys, environment or files.
 2. `<protocol>.route.json` beside it: `name`, `protocol`, `input`, `output`, and optional `sources`, `stages`, `transforms`, `message`.
-3. One example in `transformer/tests/vectors/<route>/<case>.json`, and its origin in `transformer/tests/vectors/SOURCES.md`. A test fails without it.
+3. One example in `tests/vectors/<route>/<case>.json`, and its origin in `tests/vectors/SOURCES.md`. A test fails without it.
 
 ## Folders
 
 ```text
-transformer/engine.py, main.py    routes, sources, framing, publishing
-transformer/direct.py, c2/        without Zenoh: TAK and SitaWare connections
-transformer/protocols/            one folder per protocol
-transformer/layers/               how a track looks in TAK (CoT) and SitaWare (NVG)
-transformer/fusion/               the rules for one marker per object
-transformer/checks.py             duplicate checks, radar and sensor privacy
-tools/                            field report, loss matrix, ASTERIX checks, fuzz.py (damaged messages to every decoder)
+engine.py, main.py    routes, sources, framing, publishing
+direct.py, c2/        without Zenoh: TAK and SitaWare connections
+protocols/            one folder per protocol
+layers/               how a track looks in TAK (CoT) and SitaWare (NVG)
+fusion/               the rules for one marker per object
+checks.py             duplicate checks, radar and sensor privacy
+tools/                field report, loss matrix, ASTERIX checks, fuzz.py (damaged messages to every decoder)
 ```
 
 In Python the program is imported as `translator`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Feed damaged messages to every decoder and draw what comes out: tools/fuzz.py [seconds for each protocol] [seed]
 
-Starts from the messages in transformer/tests/vectors, changes a few bytes or JSON values and decodes the result. Prints every kind of exception with its place, how
+Starts from the messages in tests/vectors, changes a few bytes or JSON values and decodes the result. Prints every kind of exception with its place, how
 often it came and one input that causes it. A decoder may refuse a message with ValueError; anything else, or a call of more than one second, is a fault and the
 exit code is 1. The same seed gives the same inputs."""
 import collections
@@ -19,7 +19,7 @@ import zlib
 from multiprocessing import Pool
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-for sub in ("transformer", "transformer/control", "transformer/generated", "compose/generated", "compose/generated/protocols", "compose"):
+for sub in ("", "control", "generated"):
     sys.path.insert(0, os.path.join(ROOT, sub))
 
 from translator import engine, fabric  # noqa: E402,F401
@@ -28,7 +28,7 @@ from layers.vendors.tak import tak_layer  # noqa: E402
 from protocols.vendors.random import finite, identity  # noqa: E402
 from protocols.vendors.sapient import flex335  # noqa: E402
 
-VECTORS = os.path.join(ROOT, "transformer", "tests", "vectors")
+VECTORS = os.path.join(ROOT, "tests", "vectors")
 ODD = [None, [], {}, [1], True, -1, 0, 1e999, float("nan"), 1e300, -91, 181, "", "x", "nan", "\x00", "\ud800", "9" * 400, "a" * 5000, {"a": {"b": []}}, "<x&\"'>", 2 ** 70]
 
 

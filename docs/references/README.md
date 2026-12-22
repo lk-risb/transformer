@@ -21,5 +21,5 @@ One page per protocol: what it is, what the code was written from, how far to tr
 | [Symbology](symbology/SYMBOLOGY.md) | TAK and SitaWare layers | best effort |
 | [MIP, STANAG 4778](mip/MIP.md) | none (classification words only) | best effort |
 
-Code paths are under [`transformer/protocols/vendors/`](../../transformer/protocols/vendors/) and `transformer/layers/vendors/`.
-Test vectors and their origin: [`SOURCES.md`](../../transformer/tests/vectors/SOURCES.md).
+Code paths are under [`protocols/vendors/`](../../protocols/vendors/) and `layers/vendors/`.
+Test vectors and their origin: [`SOURCES.md`](../../tests/vectors/SOURCES.md).

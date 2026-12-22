@@ -11,10 +11,10 @@ ROOT = next(p for p in Path(__file__).resolve().parents if (p / "LICENSE").exist
 # --- per repository -----------------------------------------------------------------------------------------------------
 API_DIRS = ()
 OTHER_ROUTE_PREFIXES = ()          # served by the host control agent, not by FastAPI
-BASES = ("transformer",)          # folders that commands in the docs run from
+BASES = ()          # folders that commands in the docs run from
 # Paths the docs name that are not in the checkout, one reason each.
 RUNTIME_PATHS = [
-    "transformer/generated",           # protobuf bindings, built by the launcher or the first test run
+    "generated",           # protobuf bindings, built by the launcher or the first test run
 ]
 # ALL_CAPS names in the docs that no code here reads, one reason each.
 NOT_SETTINGS = {"NVG_XSD"}          # read by the test suite only
@@ -30,9 +30,15 @@ ME = Path(__file__).name
 
 @cache
 def repo_files():
-    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z", "-co", "--exclude-standard"],
-                         capture_output=True, check=True).stdout.decode()
-    return tuple(sorted(f for f in set(out.split("\0")) if f and (ROOT / f).exists()))
+    def git(*args):
+        return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=True).stdout.decode()
+
+    # A copy without its own git data (a submodule's folder copied into a container) belongs to another repository: every file in it counts.
+    if Path(git("rev-parse", "--show-toplevel").strip()) == ROOT:
+        names = set(git("ls-files", "-z", "-co", "--exclude-standard").split("\0")) - {""}
+    else:
+        names = {str(p.relative_to(ROOT)) for p in ROOT.rglob("*") if p.is_file() and not {"generated", "state", "__pycache__"} & set(p.parts)}
+    return tuple(sorted(f for f in names if (ROOT / f).exists()))
 
 
 @cache

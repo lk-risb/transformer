@@ -1,4 +1,4 @@
-# transformer
+# Running the transformer
 
 One pure module per protocol turns sensor and C2 formats into normalized tracks and back; `engine.py` does all the input and output (Zenoh keys, TCP, UDP).
 
@@ -8,7 +8,7 @@ checks.py            the checks and transforms a route can name (duplicate check
 fusion/              one marker per object: track_merge.py (the rules), correlate.py (positions)
 fabric.py            what the engine needs from Zenoh; the checks come from TRANSLATOR_CHECKS_MODULE (default checks.py)
 direct.py, c2/       direct mode: routes straight to TAK Server and SitaWare HQ, no Zenoh
-translator.py        the import name: `from translator import engine` resolves to this folder
+translator.py        the import name: `from translator import engine` resolves to the repository root
 control/             namespace_prefix.py, zenoh_auth.py (the topic root and the Zenoh credentials)
 protocols/vendors/   <vendor>/<protocol>.py and its .route.json; random/proto/*.proto the track schemas
 layers/vendors/      how a track looks in TAK (CoT) and SitaWare (NVG)
@@ -37,6 +37,6 @@ A source that fails (port in use, crash) stops the program or is named at start:
 
 ## Run and test
 
-Run with this folder, `control/` and `generated/` on `PYTHONPATH`: `python3 main.py generic_json` (a route name, optionally
-`route@source`, for example `cat48@udp_listen`). Tests: `python3 -m pytest tests` from this folder (needs pytest, protobuf, grpcio-tools;
+Run from the repository root with the root, `control/` and `generated/` on `PYTHONPATH`: `python3 main.py generic_json` (a route name, optionally
+`route@source`, for example `cat48@udp_listen`). Tests: `python3 -m pytest` (needs pytest, protobuf, grpcio-tools;
 eclipse-zenoh for the Zenoh round trip). A deployment with checks of its own names their module in `TRANSLATOR_CHECKS_MODULE` instead of changing a file here.

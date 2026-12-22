@@ -16,7 +16,7 @@ __pycache__/
 .ruff_cache/
 
 # Generated protobuf bindings (tools/generate_protobuf.py) and runtime state (counters the Zenoh helpers write)
-transformer/generated/
+generated/
 *_pb2.py
 state/
 

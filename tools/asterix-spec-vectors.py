@@ -3,7 +3,7 @@
 
 The specification is the `.ast` file set of https://github.com/zoranbosnjak/asterix-specs, one folder per category. This tool reads a category's UAP and the
 layout of its simple fixed items (`element N` or a `group` of elements: raw, table, integer, quantity), builds one record with sample raw values, and
-writes `transformer/tests/vectors/cat<N>/spec-<what>.json` for each field the decoder reports back. The expected value is the physical value the raw bytes encode
+writes `tests/vectors/cat<N>/spec-<what>.json` for each field the decoder reports back. The expected value is the physical value the raw bytes encode
 according to the specification (raw * scale), so a decoder that misreads a scale or a field shows as a difference. A field the decoder does not report is
 listed (not an error: the decoder may not carry it), never written to a vector.
 
@@ -17,7 +17,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for sub in ("transformer", "transformer/control", "transformer/protocols/vendors/random", "transformer/generated", "compose/generated"):
+for sub in ("", "control", "protocols/vendors/random", "generated"):
     sys.path.insert(0, os.path.join(ROOT, sub))
 
 SUPPORTED = re.compile(r"(raw|table|(unsigned|signed) (quantity|integer))")
@@ -191,7 +191,7 @@ def main():
         print("   read back:", ", ".join("%s=%s" % kv for kv in pinned.items()) or "-")
         print("   not found in the decoder output:", ", ".join(missing) or "-")
         if args.write and pinned:
-            d = os.path.join(ROOT, "transformer", "tests", "vectors", "cat%d" % cat)
+            d = os.path.join(ROOT, "tests", "vectors", "cat%d" % cat)
             os.makedirs(d, exist_ok=True)
             name = os.path.join(d, "spec-built-from-the-%s-layout.json" % os.path.basename(path)[:-4])
             json.dump({"input_hex": frame.hex(), "origin": "vector", "expect": [{"record": pinned}],

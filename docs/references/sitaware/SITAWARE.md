@@ -16,7 +16,7 @@ and `nvg.py` reads NVG exports from SitaWare. For force tracks use [NFFI or FFI]
 
 | Part | Confidence |
 |---|---|
-| element and attribute names | specification file: `transformer/tests/test_direct_c2.py` validates every kind of item against the schema when `NVG_XSD` names your copy of `nvg.2.0.xsd` |
+| element and attribute names | specification file: [`test_direct_c2.py`](../../../tests/test_direct_c2.py) validates every kind of item against the schema when `NVG_XSD` names your copy of `nvg.2.0.xsd` |
 | feed pull, login, polling | real traffic (HQ 6.22) |
 | how HQ draws each symbol | not all checked |
 

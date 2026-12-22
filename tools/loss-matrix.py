@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Source x output loss matrix, measured: which keys of what a protocol decodes reach each output.
 
-For every protocol with vectors (transformer/tests/vectors) this decodes each vector, then for each OUTPUT (TAK CoT, SitaWare NVG, SAPIENT, GeoJSON, ASTERIX CAT-062)
+For every protocol with vectors (tests/vectors) this decodes each vector, then for each OUTPUT (TAK CoT, SitaWare NVG, SAPIENT, GeoJSON, ASTERIX CAT-062)
 changes one key of the record at a time and checks whether that output changes. A key that changes nothing is not carried. Nothing is asserted from reading
-the encoders: the number comes from running them. Run with the dev venv: `compose/zenoh-admin/.venv/bin/python tools/loss-matrix.py [--detail]`.
+the encoders: the number comes from running them. Run with the dev venv: `.venv/bin/python tools/loss-matrix.py [--detail]`.
 
 Read it as a lower bound on what is carried: a key that only matters for some values (an affiliation word the encoder does not know, a heading outside its
 range) is tried with several values, and one change in any of them counts as carried. The JSON view carries every key, so "not carried" is about the
@@ -20,8 +20,7 @@ import time
 import uuid
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-for sub in ("transformer", "transformer/control", "transformer/protocols/vendors/random", "transformer/generated", "compose/generated",
-            "transformer/layers/vendors/tak", "transformer/layers/vendors/sitaware"):
+for sub in ("", "control", "protocols/vendors/random", "generated", "layers/vendors/tak", "layers/vendors/sitaware"):
     sys.path.insert(0, os.path.join(ROOT, sub))
 
 time.time = lambda: 1_800_000_000.0                     # outputs that stamp "now" or draw a random id must be comparable run to run
@@ -91,7 +90,7 @@ def measure(record: dict, output) -> tuple:
 
 def main(detail: bool) -> None:
     routes = engine.load_routes()
-    vectors = os.path.join(ROOT, "transformer", "tests", "vectors")
+    vectors = os.path.join(ROOT, "tests", "vectors")
     names = sorted(OUTPUTS)
     print("{:<14}".format("source") + "".join("{:>14}".format(n) for n in names))
     notes = []

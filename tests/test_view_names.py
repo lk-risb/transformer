@@ -15,8 +15,8 @@ def test_view_of_a_key():
 
 
 def test_nobody_else_writes_the_list():
-    root = pathlib.Path(__file__).resolve().parents[2]
+    root = pathlib.Path(__file__).resolve().parents[1]
     lists = re.compile(r"""["']sapient["'],\s*["']proto["'],\s*["']raw["']""")
-    found = [str(p.relative_to(root)) for top in ("transformer", "compose", "c2") for p in (root / top).rglob("*.py")
-             if not {"tests", "generated", "node_modules", "state", ".venv"} & set(p.relative_to(root).parts) and lists.search(p.read_text(encoding="utf-8", errors="ignore"))]
-    assert [f for f in found if not f.endswith("track_views.py")] == []
+    found = [p.name for p in root.rglob("*.py")
+             if not {"tests", "generated", "state", ".venv"} & set(p.relative_to(root).parts) and lists.search(p.read_text(encoding="utf-8", errors="ignore"))]
+    assert found == ["track_views.py"]

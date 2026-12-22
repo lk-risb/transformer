@@ -35,49 +35,49 @@ python3 -m venv .venv
 .venv/bin/pytest -q
 ```
 
-Pirmas testų paleidimas sukuria protobuf failus kataloge `transformer/generated/`.
+Pirmas testų paleidimas sukuria protobuf failus kataloge `generated/`.
 
 ## Paleidimas be Zenoh
 
 Tiesiai iš sensoriaus į TAK Server ir SitaWare HQ:
 
 ```sh
-export PYTHONPATH=transformer/control:transformer/generated
-.venv/bin/python transformer/direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
+export PYTHONPATH=control:generated
+.venv/bin/python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
 ```
 
 - `ROUTE@SOURCE` yra maršruto įvardytas socket'as (`cat48@udp_listen`) arba bet kuriam maršrutui `tcp_listen:PORT` / `udp_listen:PORT`.
 - `--from tak,sitaware` duomenis iš jų ir skaito. Niekas negrįžta į sistemą, iš kurios atėjo.
 - `--merge` vienam objektui duoda vieną žymeklį: du radarai mato tą patį taikinį arba radaro takelis ir orlaivis turi tą patį ICAO adresą ar squawk'ą.
 
-Visi nustatymai yra faile [transformer/README.md](transformer/README.md). Išbandyta tik su pakaitalais, ne su tikru TAK Server ar SitaWare HQ.
+Visi nustatymai yra faile [docs/running.md](docs/running.md). Išbandyta tik su pakaitalais, ne su tikru TAK Server ar SitaWare HQ.
 
 ## Paleidimas su Zenoh
 
 ```sh
-.venv/bin/python transformer/main.py cot cat48@zenoh
+.venv/bin/python main.py cot cat48@zenoh
 ```
 
 Programa jungiasi prie `ZENOH_LOCAL_ENDPOINT` (numatytasis `tcp/127.0.0.1:7448`) ir kiekvieną takelį skelbia JSON, SAPIENT ir protobuf formatais.
 
 ## Kaip pridėti protokolą
 
-Pridėkite katalogą prie `transformer/protocols/vendors/`; variklio keisti nereikia.
+Pridėkite katalogą prie `protocols/vendors/`; variklio keisti nereikia.
 
 1. `<protocol>.py` su `decode(data, origin) -> [(record, hints)]` ir, jei reikia, `encode(...)`. Grynas kodas: be socket'ų, raktų, aplinkos kintamųjų ir failų.
 2. Šalia `<protocol>.route.json`: `name`, `protocol`, `input`, `output` ir neprivalomi `sources`, `stages`, `transforms`, `message`.
-3. Vienas pavyzdys faile `transformer/tests/vectors/<route>/<case>.json`, o jo kilmė faile `transformer/tests/vectors/SOURCES.md`. Be jo testas nepraeina.
+3. Vienas pavyzdys faile `tests/vectors/<route>/<case>.json`, o jo kilmė faile `tests/vectors/SOURCES.md`. Be jo testas nepraeina.
 
 ## Katalogai
 
 ```text
-transformer/engine.py, main.py    maršrutai, šaltiniai, kadrai, skelbimas
-transformer/direct.py, c2/        be Zenoh: ryšiai su TAK ir SitaWare
-transformer/protocols/            po katalogą kiekvienam protokolui
-transformer/layers/               kaip takelis atrodo TAK (CoT) ir SitaWare (NVG)
-transformer/fusion/               taisyklės: vienam objektui vienas žymeklis
-transformer/checks.py             dublikatų patikros, radarų ir sensorių privatumas
-tools/                            laukų ataskaita, nuostolių matrica, ASTERIX patikros, fuzz.py (sugadinti pranešimai kiekvienam decoder'iui)
+engine.py, main.py    maršrutai, šaltiniai, kadrai, skelbimas
+direct.py, c2/        be Zenoh: ryšiai su TAK ir SitaWare
+protocols/            po katalogą kiekvienam protokolui
+layers/               kaip takelis atrodo TAK (CoT) ir SitaWare (NVG)
+fusion/               taisyklės: vienam objektui vienas žymeklis
+checks.py             dublikatų patikros, radarų ir sensorių privatumas
+tools/                laukų ataskaita, nuostolių matrica, ASTERIX patikros, fuzz.py (sugadinti pranešimai kiekvienam decoder'iui)
 ```
 
 Python kode programa importuojama vardu `translator`.
