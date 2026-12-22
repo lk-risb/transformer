@@ -88,3 +88,10 @@ def test_times_are_converted_without_the_system():
     users = [str(p.relative_to(ROOT)) for top in ("protocols", "layers", "c2", "fusion") for p in (ROOT / top).rglob("*.py")
              if "fromtimestamp(" in p.read_text(encoding="utf-8")]
     assert users == []
+
+
+def test_the_feed_starts_without_asking_dns_for_this_machines_name(monkeypatch):
+    """On a Mac that question can take half a minute (the GitHub runners do), and so it can wherever DNS does not answer."""
+    from c2.sitaware import NvgFeedServer
+    monkeypatch.setattr(socket, "getfqdn", lambda *a: pytest.fail("asked DNS"))
+    NvgFeedServer(("127.0.0.1", 0), None, "/nvg", "u", "p", False, False).server_close()

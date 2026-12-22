@@ -28,7 +28,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+from socketserver import ThreadingTCPServer
 
 from layers.vendors.sitaware.sitaware_layer import (
     _ACCESS_LOG_INTERVAL_S, _TOPIC_SIDC, _TOPIC_STALE_S, NVGFeedCache, _left_out_of_nvg, _radar_markers, _resolve_sidc,
@@ -68,7 +69,7 @@ def check_feed_settings(bind: str, port: int, path: str, user: str, password: st
                          "SITAWARE_HQ_NVG_ALLOW_INSECURE_HTTP=1 for an isolated lab network.")
 
 
-class NvgFeedServer(ThreadingHTTPServer):
+class NvgFeedServer(ThreadingTCPServer):                    # not HTTPServer: that one asks DNS for this machine's name first, half a minute on a Mac
     daemon_threads = True
     allow_reuse_address = True
 
