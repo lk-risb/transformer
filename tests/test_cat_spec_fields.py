@@ -12,7 +12,7 @@ from protocols.vendors.random import radar_privacy
 from layers.vendors.tak import tak_layer
 from translator import checks, engine
 
-FILE = json.loads((Path(cat.__file__).parent / "cat.route.json").read_text())
+FILE = json.loads((Path(cat.__file__).parent / "cat.route.json").read_text(encoding="utf-8"))
 
 
 def route(number):

@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import sys
 import time
 
 from protocols.vendors.random import finite, identity
@@ -463,10 +464,18 @@ def zenoh_io() -> dict:
     return {"subscribe": subscribe, "publish_dual": publish_dual, "payload_bytes": payload_bytes}
 
 
+def plain_output() -> None:
+    """A letter the output cannot show is written as its code. On Windows a file or a pipe takes few letters, and a print that fails would end a connection."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+
+
 def run(names: list[str]) -> None:
     """Run the named routes (every route found under protocols/ when none is named) on one session. `route@source` names the source to use
     (`cat48@zenoh`, `cat48@udp_listen`) instead of letting the environment choose."""
     from translator.fabric import TOPIC_ROOT, connect
+    plain_output()
 
     routes = load_routes()
     names = names or sorted(routes)

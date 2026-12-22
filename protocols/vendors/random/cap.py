@@ -15,6 +15,7 @@ import re
 import time
 
 from defusedxml import ElementTree as ET
+from protocols.vendors.random import finite
 
 
 MAX_XML = 2_000_000
@@ -173,7 +174,7 @@ def build_cap(records: list[dict], sender: str = "efdi", now: float | None = Non
     import xml.etree.ElementTree as StdET
 
     def iso(epoch: float) -> str:
-        return dt.datetime.fromtimestamp(float(epoch), tz=dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+        return finite.utc(epoch).strftime("%Y-%m-%dT%H:%M:%S+00:00")
 
     now = time.time() if now is None else float(now)
     StdET.register_namespace("", _NS)

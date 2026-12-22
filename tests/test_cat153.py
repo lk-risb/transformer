@@ -59,7 +59,7 @@ def test_a_cut_record_is_refused(cut):
 
 
 def test_the_vector_file():
-    vector = json.loads((ROOT / "tests/vectors/cat153/full-report.json").read_text())
+    vector = json.loads((ROOT / "tests/vectors/cat153/full-report.json").read_text(encoding="utf-8"))
     block = bytes.fromhex(vector["input_hex"])
     assert block[0] == 153 and int.from_bytes(block[1:3], "big") == len(block)
     record, pos = decode_record(block, 3)

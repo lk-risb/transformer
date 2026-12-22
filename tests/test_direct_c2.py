@@ -260,6 +260,7 @@ def test_fanout_stamps_the_source_c2_and_each_sink_drops_its_own_echo():
     assert 'type="t-x-d-d"' in sender.sent[-1]
 
 
+@pytest.mark.skipif(os.name != "posix", reason="Windows has no owner mode")
 def test_export_url_file_must_be_private(tmp_path):
     from translator.c2.sitaware import read_export_url
     path = tmp_path / "url"

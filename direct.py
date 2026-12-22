@@ -105,6 +105,7 @@ def run(argv=None) -> None:
     parser.add_argument("--merge", action="store_true", help="one marker for one object seen by several sources")
     parser.add_argument("--verbose", "-v", action="store_true")
     args = parser.parse_args(argv)
+    engine.plain_output()
     sink_names = [name.strip() for name in args.to.split(",") if name.strip()]
     c2_sources = [name.strip() for name in args.sources.split(",") if name.strip()]
     if not args.routes and not c2_sources:

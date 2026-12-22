@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import struct
 import time
+from protocols.vendors.random import finite
 
 # ============================================================================
 # STANAG 4586 — UAS VSM/CUCS telemetry
@@ -633,7 +634,6 @@ class _4607_Decoder:
 # ============================================================================
 
 import base64
-from datetime import datetime, timezone
 
 _4609_SOURCE     = "stanag_4609"
 _4609_READ_CHUNK  = 65536
@@ -796,7 +796,7 @@ def _4609_decode_st0601(tags: dict[int, bytes]) -> dict[str, object]:
         timestamp_us = int.from_bytes(timestamp, "big", signed=False)
         out["timestamp_us"] = timestamp_us
         try:
-            out["timestamp_iso"] = datetime.fromtimestamp(timestamp_us / 1_000_000, tz=timezone.utc).isoformat()
+            out["timestamp_iso"] = finite.utc(timestamp_us / 1_000_000).isoformat()
         except (OverflowError, ValueError):
             pass
 

@@ -24,9 +24,9 @@ Output:     <PREFIX>/<ORG>/{domain}/nato/c2/friendly/unit/json/tracks
 import re
 import time
 import xml.etree.ElementTree as ElementTree        # the builder writes with the standard library; parsing below uses defusedxml
-from datetime import datetime, timezone
 
 import defusedxml.ElementTree as ET
+from protocols.vendors.random import finite
 
 MAX_NFFI_XML = 10_000_000
 
@@ -339,7 +339,7 @@ def build_nffi(tracks: list[dict], version: str = "1.4", country: str = "", defa
         when = track.get("nffi_date_time")
         if not when:
             epoch = track.get("ffi_time_epoch_s") or track.get("_ts") or time.time()
-            when = datetime.fromtimestamp(float(epoch), tz=timezone.utc).strftime("%Y%m%d%H%M%S")
+            when = finite.utc(epoch).strftime("%Y%m%d%H%M%S")
         sub(positional, "dateTime", when)
         coordinates = sub(positional, "coordinates")
         sub(coordinates, "latitude", round(lat, 6))

@@ -554,14 +554,14 @@ def _local_clock_suffix(ts, lat=None, lon=None) -> str:
     if ts is None or not _LOCAL_TZ_NAME:
         return ""
     try:
-        local = datetime.fromtimestamp(float(ts), tz=ZoneInfo(_LOCAL_TZ_NAME))
+        local = finite.utc(ts).astimezone(ZoneInfo(_LOCAL_TZ_NAME))
         return "  ({} {})".format(local.strftime("%H:%M:%S"), local.strftime("%Z"))
     except Exception:
         return ""
 
 
 def _ts(ts: float) -> str:
-    return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    return finite.utc(ts).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
 # Fields the two layers compute with, read as text, or iterate. A foreign or relayed record can hold anything in them.
@@ -785,7 +785,7 @@ def _build_remarks_base(track: dict, cot_type: str) -> str:
             ts = track.get("_ts")
             if ts:
                 kinem_l.append("TIME: {}{}  {}".format(
-                    datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%H:%M:%S UTC"),
+                    finite.utc(ts).strftime("%H:%M:%S UTC"),
                     _local_clock_suffix(ts, lat, lon), age).rstrip())
         if lat is not None: kinem_l.append("LAT (latitude): {:.5f}°".format(round(lat, 5)))
         if lon is not None: kinem_l.append("LON (longitude): {:.5f}°".format(round(lon, 5)))
@@ -1088,7 +1088,7 @@ def _build_remarks_base(track: dict, cot_type: str) -> str:
         if ts:
             age = _track_age(track)
             ident_l.append("TIME: {}{}  {}".format(
-                datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%H:%M:%S UTC"),
+                finite.utc(ts).strftime("%H:%M:%S UTC"),
                 _local_clock_suffix(ts, lat, lon), age).rstrip())
         _r = lambda lbl, v, b: b.append("{}: {}".format(lbl, v)) if v not in (None, "", 0.0) else None
         _r("NAME", (track.get("ship_name") or "").strip() or None, ident_l)
@@ -1142,7 +1142,7 @@ def _build_remarks_base(track: dict, cot_type: str) -> str:
         if ts:
             age = _track_age(track)
             ident_l.append("TIME: {}{}  {}".format(
-                datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%H:%M:%S UTC"),
+                finite.utc(ts).strftime("%H:%M:%S UTC"),
                 _local_clock_suffix(ts, lat, lon), age).rstrip())
         _r = lambda lbl, v, b: b.append("{}: {}".format(lbl, v)) if v not in (None, "", 0.0) else None
         _r("NORAD", track.get("sat_id") or track.get("sensor_id") or track.get("norad_id"), ident_l)
@@ -1184,7 +1184,7 @@ def _build_remarks_base(track: dict, cot_type: str) -> str:
         if ts:
             age      = _track_age(track)
             time_str = ("{}{}  {}".format(
-                datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%H:%M:%S UTC"),
+                finite.utc(ts).strftime("%H:%M:%S UTC"),
                 _local_clock_suffix(ts, lat, lon), age)).rstrip()
         else:
             time_str = None
@@ -1200,7 +1200,7 @@ def _build_remarks_base(track: dict, cot_type: str) -> str:
                 else:
                     age_str = "({}m {}s ago)".format(int(age_r // 60), int(age_r % 60))
                 sensor_l.append("TIME: {}{}  {}".format(
-                    datetime.fromtimestamp(float(ts_r), tz=timezone.utc).strftime("%H:%M:%S UTC"),
+                    finite.utc(ts_r).strftime("%H:%M:%S UTC"),
                     _local_clock_suffix(ts_r, lat, lon), age_str))
             # Show radar's own clock (may differ from UTC due to local timezone)
             radar_clk = track.get("radar_clock_s")

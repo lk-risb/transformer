@@ -37,7 +37,7 @@ def test_no_listener_route_accepts_any_sender_by_default():
             return node.get("open") is True or any(opened(v) for v in node.values())
         return isinstance(node, list) and any(opened(v) for v in node)
     for path in pathlib.Path(__file__).resolve().parents[1].joinpath("protocols").rglob("*.route.json"):
-        assert not opened(json.loads(path.read_text())), path
+        assert not opened(json.loads(path.read_text(encoding="utf-8"))), path
 
 
 def test_a_small_4607_message_cannot_ask_for_a_million_reports():

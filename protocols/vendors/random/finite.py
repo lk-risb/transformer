@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from datetime import datetime, timedelta, timezone
 
 
 _LAST_TIME = 253402300800                            # the year 10000: datetime ends there
@@ -16,6 +17,14 @@ def number(value) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return out if math.isfinite(out) else None
+
+
+def utc(epoch) -> datetime:
+    """Seconds since 1970 as a time in UTC. datetime.fromtimestamp asks the operating system, and Windows refuses a time before 1970."""
+    try:
+        return datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=float(epoch))
+    except OverflowError as exc:
+        raise ValueError("not a time: {!r}".format(epoch)) from exc
 
 
 def usable(record: dict) -> bool:

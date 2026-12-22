@@ -26,6 +26,7 @@ from xml.sax.saxutils import escape as xml_escape
 
 import defusedxml.ElementTree as ET
 from protocols.vendors.nffi import nffi
+from protocols.vendors.random import finite
 
 # APP-6(D) symbol set (digits 5-6 of the 20-digit code) -> output domain
 _DOMAIN_BY_SYMBOL_SET = {
@@ -132,7 +133,7 @@ def parse_ffi(xml_bytes: bytes) -> list[dict]:
 
 
 def _ffi_time_xml(epoch: float) -> str:
-    t = datetime.fromtimestamp(float(epoch), tz=timezone.utc)
+    t = finite.utc(epoch)
     return ("<Year4Digit>{:04d}</Year4Digit><MonthNumeric>{:02d}</MonthNumeric><Day>{:02d}</Day><TimeDelimiter>T</TimeDelimiter>"
             "<HourTime>{:02d}</HourTime><MinuteTime>{:02d}</MinuteTime><SecondTime>{:02d}</SecondTime><TimeZoneZulu>Z</TimeZoneZulu>"
             ).format(t.year, t.month, t.day, t.hour, t.minute, t.second)

@@ -18,7 +18,7 @@ may be the sensor's own. A dimension that is not stated is "air" (the picture's 
 
 from __future__ import annotations
 
-from protocols.vendors.asterix.common import CHARSET_6BIT, decode_bds30, mode1_text, presence, s16, s24, s32
+from protocols.vendors.asterix.common import CHARSET_6BIT, decode_bds30, mode1_text, presence, s16, s32
 from protocols.vendors.asterix.items import own, read_record, repeated
 
 LABEL = "ASTERIX CAT-204 Ed.1.0"

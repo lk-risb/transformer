@@ -88,7 +88,7 @@ def test_a_place_outside_the_earth_is_refused():
 def test_both_c2s_draw_a_drone_of_unknown_side_and_name_it():
     from layers.vendors.sitaware import sitaware_layer
     from layers.vendors.tak import tak_layer
-    route = next(r for r in json.loads((ROOT / "protocols/vendors/asterix/cat.route.json").read_text())["routes"] if r["name"] == "cat129")
+    route = next(r for r in json.loads((ROOT / "protocols/vendors/asterix/cat.route.json").read_text(encoding="utf-8"))["routes"] if r["name"] == "cat129")
     output = route["outputs"]["track"]
     assert output["key"] == "{root}/air/{source}/remote_id/unknown/uav" and output.get("kind") is None      # no kind: drawn, never joined to a radar track by place
     [(track, _)] = decode(FULL)

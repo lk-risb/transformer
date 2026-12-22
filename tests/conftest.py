@@ -17,12 +17,7 @@ for _sub in ("generated", "control", "."):
 
 
 def _generate() -> None:
-    vendor = HERE / "protocols" / "vendors" / "sapient"
-    own = sorted(str(p.relative_to(HERE)) for p in (HERE / "protocols").rglob("*.proto") if "sapient_msg" not in p.parts)
-    vendored = sorted(str(p.relative_to(vendor)) for p in (vendor / "sapient_msg").rglob("*.proto"))
-    (HERE / "generated").mkdir(exist_ok=True)
-    subprocess.run([sys.executable, "-m", "grpc_tools.protoc", "-I", str(HERE), "-I", str(vendor), "--python_out=" + str(HERE / "generated")]
-                   + own + vendored, check=True, cwd=HERE)
+    subprocess.run([sys.executable, str(HERE / "tools" / "generate_protobuf.py")], check=True)
 
 
 def pytest_configure(config):

@@ -79,7 +79,7 @@ def record_missed(key: str, count: int) -> None:
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, "{}.json".format(key))
         tmp = path + ".tmp"
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(snapshot, f)
         os.replace(tmp, path)
     except OSError:
@@ -91,7 +91,7 @@ def _flush(key: str, snapshot: dict) -> None:
         os.makedirs(_STATE_DIR, exist_ok=True)
         path = os.path.join(_STATE_DIR, "{}.json".format(key))
         tmp = path + ".tmp"
-        with open(tmp, "w") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(snapshot, f)
         os.replace(tmp, path)
     except OSError:

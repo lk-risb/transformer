@@ -17,7 +17,6 @@ import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
-from datetime import datetime, timezone
 
 from defusedxml import ElementTree as SafeET
 from defusedxml.common import DefusedXmlException
@@ -270,7 +269,7 @@ def _iso_timestamp(value: object) -> str | None:
         return None
     try:
         return (
-            datetime.fromtimestamp(numeric_value, tz=timezone.utc)
+            finite.utc(numeric_value)
             .isoformat(timespec="milliseconds")
             .replace("+00:00", "Z")
         )

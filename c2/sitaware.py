@@ -28,7 +28,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from layers.vendors.sitaware.sitaware_layer import (
@@ -38,6 +37,7 @@ from layers.vendors.tak.tak_layer import _track_stale_s
 from protocols.vendors.sitaware import nvg
 from translator import engine
 from translator.c2 import first_match
+from protocols.vendors.random import finite
 
 MAX_EXPORT_BYTES = 20_000_000
 HTTP_TIMEOUT_S = 30
@@ -95,7 +95,7 @@ class NvgFeedServer(ThreadingHTTPServer):
 
     def request_stats(self) -> dict:
         def stamp(value):
-            return None if value is None else datetime.fromtimestamp(value, timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+            return None if value is None else finite.utc(value).isoformat(timespec="seconds").replace("+00:00", "Z")
         with self._lock:
             return {"successful_requests": self._counts["successful"], "unauthorized_requests": self._counts["unauthorized"],
                     "last_successful_request": stamp(self._last["successful"]), "last_unauthorized_request": stamp(self._last["unauthorized"])}

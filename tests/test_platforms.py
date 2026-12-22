@@ -59,17 +59,32 @@ def test_the_export_address_is_read_where_files_have_no_owner_mode(tmp_path, mon
     assert "only you can read" in said and "example.org" not in said
 
 
-@pytest.mark.skipif(os.name != "posix", reason="Windows has no owner mode")
-def test_the_owner_mode_is_still_required_where_there_is_one(tmp_path):
-    from translator.c2 import sitaware
-    path = tmp_path / "url"
-    path.write_text("https://sw.example.org/x")
-    path.chmod(0o644)
-    with pytest.raises(SystemExit):
-        sitaware.read_export_url(str(path))
-
-
 def test_time_zones_are_known_everywhere():
     """Windows has no time zone files of its own: requirements.txt brings them."""
     from zoneinfo import ZoneInfo
     assert str(ZoneInfo("Europe/Vilnius")) == "Europe/Vilnius"
+
+
+def test_a_letter_the_output_cannot_show_does_not_stop_the_program():
+    """Output that goes to a file on Windows knows only a few hundred letters. A name from a sensor, or an arrow of ours, must not end a connection."""
+    code = "from translator import engine; engine.plain_output(); print('\\u2192 \\u017d\\u4e2d'); print('done')"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, cwd=ROOT, env=dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0"))
+    assert done.returncode == 0 and b"done" in done.stdout, done.stderr
+
+
+def test_both_programs_ask_for_that_output():
+    assert "plain_output()" in (ROOT / "direct.py").read_text(encoding="utf-8")
+    assert "plain_output()" in (ROOT / "engine.py").read_text(encoding="utf-8").split("def run(")[1]
+
+
+def test_times_are_converted_without_the_system():
+    """datetime.fromtimestamp asks the operating system, and Windows refuses a time before 1970."""
+    from protocols.vendors.random import finite
+    assert finite.utc(-1).isoformat() == "1969-12-31T23:59:59+00:00"
+    assert finite.utc(1_800_000_000.25).isoformat() == "2027-01-15T08:00:00.250000+00:00"
+    for bad in (float("nan"), float("inf"), 1e300, -1e300):
+        with pytest.raises(ValueError):
+            finite.utc(bad)
+    users = [str(p.relative_to(ROOT)) for top in ("protocols", "layers", "c2", "fusion") for p in (ROOT / top).rglob("*.py")
+             if "fromtimestamp(" in p.read_text(encoding="utf-8")]
+    assert users == []

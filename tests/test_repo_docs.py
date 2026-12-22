@@ -37,7 +37,7 @@ def repo_files():
     if Path(git("rev-parse", "--show-toplevel").strip()) == ROOT:
         names = set(git("ls-files", "-z", "-co", "--exclude-standard").split("\0")) - {""}
     else:
-        names = {str(p.relative_to(ROOT)) for p in ROOT.rglob("*") if p.is_file() and not {"generated", "state", "__pycache__"} & set(p.parts)}
+        names = {p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*") if p.is_file() and not {"generated", "state", "__pycache__"} & set(p.parts)}
     return tuple(sorted(f for f in names if (ROOT / f).exists()))
 
 

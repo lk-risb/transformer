@@ -37,7 +37,7 @@ def test_one_bad_block_in_a_sample_does_not_drop_the_blocks_after_it(monkeypatch
 @pytest.mark.parametrize("odd", [5, "x", None, [], True])
 def test_one_odd_entry_of_an_aartos_message_does_not_drop_the_drones(odd):
     from protocols.vendors.aartos import aartos_json
-    vector = json.load(open(next(__import__("pathlib").Path(__file__).parent.glob("vectors/aartos/tracking-with-*.json"))))
+    vector = json.load(open(next(__import__("pathlib").Path(__file__).parent.glob("vectors/aartos/tracking-with-*.json")), encoding="utf-8"))
     message = json.loads(vector["input"])
     whole = aartos_json.decode(json.dumps(message).encode(), "host-whole")
     assert whole
@@ -66,7 +66,7 @@ def test_text_that_is_no_json_is_no_record(module):
 
 
 def test_an_endless_count_of_a_camera_is_no_error():
-    vector = json.load(open(next(__import__("pathlib").Path(__file__).parent.glob("vectors/camera_sites/detections*.json"))))
+    vector = json.load(open(next(__import__("pathlib").Path(__file__).parent.glob("vectors/camera_sites/detections*.json")), encoding="utf-8"))
     route = engine.load_routes()["camera_sites"]
     protocol = __import__("importlib").import_module(route["protocol"])
     message = json.loads(vector["input"])
