@@ -19,6 +19,7 @@ Run:
 
 from __future__ import annotations
 
+import ipaddress
 import struct
 import time
 from protocols.vendors.random import finite
@@ -638,6 +639,8 @@ import base64
 _4609_SOURCE     = "stanag_4609"
 _4609_READ_CHUNK  = 65536
 _4609_MAX_KLV_BYTES = 1048576
+_4609_MAX_TS_BLOCK = 65536                     # telemetry is a few hundred bytes; what grows past this is something else
+_monotonic = time.monotonic
 
 _4609_KLV_PREFIX = b"\x06\x0E\x2B\x34"
 _4609_ST0601_LOCAL_SET_KEY = bytes.fromhex("060e2b34020b01010e01030101000000")
@@ -777,6 +780,15 @@ def _4609_parse_local_set(value: bytes) -> dict[int, bytes]:
     return tags
 
 
+def _4609_text(raw: bytes | None) -> str:
+    """A name in a packet: printable text of at most 32 letters, else nothing."""
+    try:
+        text = (raw or b"").decode("utf-8").strip()
+    except UnicodeDecodeError:
+        return ""
+    return text if text.isprintable() and len(text) <= 32 else ""
+
+
 def _4609_decode_st0601(tags: dict[int, bytes]) -> dict[str, object]:
     out: dict[str, object] = {}
 
@@ -799,6 +811,15 @@ def _4609_decode_st0601(tags: dict[int, bytes]) -> dict[str, object]:
             out["timestamp_iso"] = finite.utc(timestamp_us / 1_000_000).isoformat()
         except (OverflowError, ValueError):
             pass
+
+    for tag, name in ((59, "callsign"), (4, "registration")):      # platform call sign, platform tail number
+        text = _4609_text(tags.get(tag))
+        if text:
+            out[name] = text
+    if "registration" in out:
+        out.setdefault("callsign", out["registration"])
+    if len(tags.get(56, b"")) == 1:
+        out["speed_ms"] = tags[56][0]
 
     heading = tags.get(5)
     if heading and len(heading) == 2:
@@ -913,6 +934,13 @@ def _4609_split_klv_packet(packet: bytes) -> tuple[bytes, bytes] | None:
     return key, packet[16 + len_size:total_len]
 
 
+def _4609_whole(packet: bytes) -> bool:
+    try:
+        return _4609_split_klv_packet(packet) is not None
+    except ValueError:
+        return False
+
+
 def _4609_checksum_ok(packet: bytes, key: bytes, value: bytes) -> bool:
     """False for an ST 0601 packet whose own checksum (tag 1, always last) does not fit: one flipped bit moves the aircraft by whole degrees."""
     if key != _4609_ST0601_LOCAL_SET_KEY or value[-4:-2] != b"\x01\x02":
@@ -964,24 +992,85 @@ def _4609_track(packet_index: int, key: bytes, value: bytes, stream_id: str, sou
     return payload
 
 
+def _is_ts(data: bytes) -> bool:
+    return bool(data) and len(data) % 188 == 0 and all(data[i] == 0x47 for i in range(0, len(data), 188))
+
+
+def _4609_klv_in_ts(data: bytes, partial: dict[int, bytearray]) -> list[bytes]:
+    """The ST 0601 packets in MPEG transport-stream packets. `partial` keeps, for each stream of private data, what has arrived of its current block;
+    video and audio are passed over."""
+    found = []
+    for at in range(0, len(data), 188):
+        start, pid, control = data[at + 1] & 0x40, (data[at + 1] & 0x1F) << 8 | data[at + 2], data[at + 3] >> 4 & 3
+        payload = data[at + 4 + (data[at + 4] + 1 if control == 3 else 0):at + 188] if control & 1 else b""
+        if start:
+            partial.pop(pid, None)
+            if payload[:3] == b"\x00\x00\x01" and payload[3:4] in (b"\xbd", b"\xbf", b"\xfc") and len(partial) < 8:
+                partial[pid] = bytearray()
+        block = partial.get(pid)
+        if block is None:
+            continue
+        block += payload
+        while (begin := block.find(_4609_ST0601_LOCAL_SET_KEY)) >= 0 and len(block) >= begin + 26:
+            size, size_len = _4609_decode_ber(bytes(block[begin + 16:begin + 26]))
+            end = begin + 16 + size_len + size
+            if len(block) < end:
+                break
+            found.append(bytes(block[begin:end]))
+            del block[:end]
+        if len(block) > _4609_MAX_TS_BLOCK:
+            del partial[pid]
+    return found
+
+
 class _4609_Decoder:
-    """One KLV feed. A positioned frame is a track on the object key in every view; the route also puts the exact packet on its raw sibling."""
+    """The telemetry of any number of drones, each on its own key (or from its own sender). A packet comes alone or inside an MPEG transport stream.
+    A positioned packet is a track on the object key in every view; the route also puts the exact packet on its raw sibling. Drones send 30 a second:
+    `max_hz` positions of each go out."""
 
     encode = staticmethod(_4609_encode_st0601)
+    MAX_STREAMS = 1000                                           # remembered at once; the oldest is forgotten
 
     def __init__(self, options: dict) -> None:
         self.source = (options.get("source") or _4609_SOURCE).strip() or _4609_SOURCE
+        self.every_s = 1 / float(options["max_hz"]) if float(options.get("max_hz") or 0) > 0 else 0.0
         self.index = 0
+        self.names: dict[str, dict] = {}                         # origin -> the names its packets carried: not every packet repeats them
+        self.sent: dict[str, float] = {}
+        self.partial: dict[str, dict[int, bytearray]] = {}
+
+    def _stream(self, origin: str, names: dict) -> str:
+        """The drone's id: its key or the sender's name. Never a sender's address: then the name in the packet tells drones apart."""
+        try:
+            ipaddress.ip_address(origin)
+        except ValueError:
+            return origin.strip("/").replace("/", "-").replace("*", "-") or self.source
+        name = names.get("registration") or names.get("callsign")
+        return "{}-{}".format(self.source, name) if name else self.source
 
     def decode(self, data: bytes, origin: str) -> list:
-        parsed = _4609_split_klv_packet(data)
-        if parsed is None or not _4609_checksum_ok(data, *parsed):
-            return []
-        # Contact identity is the ingress source segment of the raw key; the configured source when the key carries none.
-        source = origin if origin and "/" not in origin and "*" not in origin else self.source
-        track = _4609_track(self.index, parsed[0], parsed[1], source, source)
-        self.index += 1
-        return [(track, {"event": "track"})] if track else []
+        for memory in (self.names, self.sent, self.partial):
+            if len(memory) > self.MAX_STREAMS:
+                del memory[next(iter(memory))]
+        in_ts = _is_ts(data)
+        out = []
+        for packet in _4609_klv_in_ts(data, self.partial.setdefault(origin, {})) if in_ts else [data]:
+            parsed = _4609_split_klv_packet(packet)
+            if parsed is None or not _4609_checksum_ok(packet, *parsed):
+                continue
+            names = self.names.setdefault(origin, {})
+            track = _4609_track(self.index, parsed[0], parsed[1], "", self.source)
+            self.index += 1
+            if track is None:
+                continue
+            names.update({k: track[k] for k in ("callsign", "registration") if k in track})
+            stream, now = self._stream(origin, names), _monotonic()
+            if self.every_s and now - self.sent.get(stream, -1e9) < self.every_s - 0.001:
+                continue
+            self.sent[stream] = now
+            track.update(names, uid=stream, stream_id=stream, source_tag=stream, _src=stream)
+            out.append((track, {"event": "track", "native": packet} if in_ts else {"event": "track"}))
+        return out
 
 
 # Backward-compatible bare aliases (test_protocol_conformance.py conformance surface).
@@ -1516,12 +1605,12 @@ def new_decoder(options: dict):
 
 def sniff(data: bytes, key: str = "", route: dict | None = None) -> bytes | None:
     """The bytes as this variant's route reads them when the key names the variant (a peer's key has 4586, 4607, 4609 or 5516 in it), or,
-    for 4609, when the payload is whole MPEG transport-stream packets. None otherwise: these binary formats have no safe signature."""
+    for 4609, when it is one whole telemetry packet or whole MPEG transport-stream packets. None otherwise: these binary formats have no safe signature."""
     variant = str(((route or {}).get("options") or {}).get("variant", {}).get("default", ""))
     if not variant or not data:
         return None
     if variant in key:
         return data
-    if variant == "4609" and len(data) % 188 == 0 and all(data[i] == 0x47 for i in range(0, len(data), 188)):
+    if variant == "4609" and (_is_ts(data) or data.startswith(_4609_ST0601_LOCAL_SET_KEY) and _4609_whole(data)):
         return data
     return None

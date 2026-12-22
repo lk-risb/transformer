@@ -47,12 +47,24 @@
         "N": "4609"
       },
       "name": "stanag4609",
-      "origin": "segment",
+      "origin": "rest",
       "origin_after": "{root}/raw/stanag_4609/",
       "options": {
         "source": {
           "env": "STANAG4609_SOURCE",
           "default": "stanag_4609"
+        },
+        "max_hz": {
+          "env": "STANAG4609_MAX_HZ",
+          "default": "2"
+        }
+      },
+      "sources": {
+        "udp_listen": {
+          "port_env": "STANAG4609_PORT",
+          "bind_env": "STANAG4609_BIND",
+          "bind": "127.0.0.1",
+          "allow_env": "STANAG4609_ALLOW"
         }
       },
       "outputs": {

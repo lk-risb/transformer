@@ -92,7 +92,7 @@ def origin_of(route: dict, key: str, root: str) -> str:
     if mode == "key" or not after:
         return key
     if not key.startswith(after):
-        return key if mode == "segment" else ""
+        return key if mode == "segment" or "/" not in key else ""      # no slash: the name or address of a sender on a socket
     rest = key[len(after):]
     return rest.split("/", 1)[0] if mode == "segment" else rest
 

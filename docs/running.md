@@ -36,6 +36,17 @@ In Windows PowerShell set each one first: `$env:TAK_HOST = "tak.example.org"`
 
 A source that fails (port in use, crash) stops the program or is named at start: run it under systemd or another supervisor.
 
+## Drones (STANAG 4609)
+
+The route `stanag4609` reads the telemetry (MISB ST 0601) of a drone's video stream: one packet for each message, or an MPEG transport stream. The video itself is not decoded.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `STANAG4609_PORT`, `STANAG4609_BIND`, `STANAG4609_ALLOW` | listen on UDP; the address to listen on; who may send, as `name=address` | off, `127.0.0.1`, this machine only |
+| `STANAG4609_MAX_HZ` | positions a second for each drone (`0` = every packet) | `2` |
+
+Example: `STANAG4609_PORT=46090 python direct.py stanag4609@udp_listen --to tak`. A drone is named after its Zenoh key or its sender's name in the allow list, else after its own tail number or call sign.
+
 ## Run and test
 
 `python main.py generic_json` runs a route from any folder (a route name, optionally

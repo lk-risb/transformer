@@ -6,7 +6,7 @@ Four unrelated standards in one module.
 |---|---|---|
 | 4586 | UAV control segment to vehicle module interface | best effort: one historical layout |
 | 4607 | GMTI (ground moving target) radar reports | open implementation; no real traffic |
-| 4609 | motion imagery metadata: MISB ST 0601 KLV | open implementation; no real traffic |
+| 4609 | motion imagery metadata: MISB ST 0601 KLV, alone or in an MPEG transport stream | open implementation; read all 643 packets of the public sample clip of USAREUR-AF/goat-cast (simulated flight); no real drone |
 | 5516 | Link 16 J-series messages over JREAP-C | best effort; no real traffic |
 
 ## Sources
