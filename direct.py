@@ -157,13 +157,14 @@ def run(argv=None) -> None:
         print("shutting down on {}".format(signal.Signals(signum).name), flush=True)
         stop.set()
 
-    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+    for sig in ("SIGTERM", "SIGINT", "SIGHUP"):                         # Windows has no SIGHUP
         try:
-            signal.signal(sig, on_signal)
-        except (OSError, ValueError):
+            signal.signal(getattr(signal, sig), on_signal)
+        except (AttributeError, OSError, ValueError):
             pass
     print("direct mode running: {} source(s) -> {}".format(len(workers), ", ".join(sink_names)), flush=True)
-    stop.wait()
+    while not stop.wait(1):                                             # on Windows a wait without an end does not hear Ctrl+C
+        pass
     for sink in sinks:
         sink.close()
 

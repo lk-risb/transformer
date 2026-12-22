@@ -1,5 +1,6 @@
 """Failures found by the review of 2026-12-22 in the fusion library, the engine and direct mode. Each test failed before the fix."""
 
+import os
 import socket
 import ssl
 import subprocess
@@ -168,7 +169,7 @@ def test_a_source_that_ends_ends_the_program():
     import sys
     root = pathlib.Path(engine.__file__).resolve().parent
     done = subprocess.run([sys.executable, "-c", script], text=True, capture_output=True, timeout=15,
-                          env={"PYTHONPATH": "{0}:{0}/control".format(root), "PATH": "/usr/bin:/bin"})
+                          env=dict(os.environ, PYTHONPATH=str(root)))
     assert done.returncode == 1 and "ZeroDivisionError" in done.stderr and "still here" not in done.stdout
 
 

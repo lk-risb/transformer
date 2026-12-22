@@ -60,18 +60,23 @@ jobs:
         run: gitleaks git . --config .gitleaks.toml --no-banner --redact=100 --log-level warn --exit-code 1
 
   tests:
-    name: engine, protocols and vectors
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: engine, protocols and vectors (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
       - name: Test
         run: |
-          set -euo pipefail
-          python3 -m venv .venv
-          .venv/bin/pip install --quiet -r requirements.txt pytest
-          .venv/bin/pytest -q
+          python -m pip install --quiet -r requirements.txt pytest
+          python tools/generate_protobuf.py
+          python -m pytest -q

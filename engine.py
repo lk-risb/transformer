@@ -355,7 +355,8 @@ class TcpSource:
         bind = os.environ.get(self.spec.get("bind_env", ""), "") or self.spec.get("bind", "127.0.0.1")
         udp = self.kind == "udp_listen"
         self.server = socket.socket(socket.AF_INET6 if ":" in bind else socket.AF_INET, socket.SOCK_DGRAM if udp else socket.SOCK_STREAM)
-        self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if os.name != "nt":                                  # there it would let another program take the port
+            self.server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.server.bind((bind, self.port()))
         if not udp:
             self.server.listen(16)

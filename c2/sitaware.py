@@ -209,11 +209,15 @@ class NvgSink:
 
 # --- in: SitaWare's NVG export ---
 
+FILE_MODES = os.name == "posix"           # Windows keeps access lists instead, which os.stat does not show
+
+
 def read_export_url(path: str) -> str:
     """The export URL from its private file (owner-only: it is a password). Errors never contain the URL."""
     try:
-        mode = os.stat(path).st_mode
-        if mode & (stat.S_IRWXG | stat.S_IRWXO):
+        if not FILE_MODES:
+            print("SITAWARE_NVG_EXPORT_URL_FILE is a password: check in its properties that only you can read it (Windows, not checked here)", flush=True)
+        elif os.stat(path).st_mode & (stat.S_IRWXG | stat.S_IRWXO):
             raise SystemExit("SITAWARE_NVG_EXPORT_URL_FILE must be readable by its owner only (chmod 600)")
         with open(path, encoding="utf-8") as handle:
             url = handle.read().strip()

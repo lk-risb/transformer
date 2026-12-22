@@ -30,20 +30,37 @@ Reikia Python 3.11 arba naujesnio.
 ```sh
 git clone https://github.com/lk-risb/transformer.git
 cd transformer
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt pytest
-.venv/bin/pytest -q
 ```
 
-Pirmas testų paleidimas sukuria protobuf failus kataloge `generated/`.
+Linux ir macOS:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+```
+
+Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Toliau visose sistemose:
+
+```sh
+pip install -r requirements.txt
+python tools/generate_protobuf.py
+```
+
+Antroji komanda sukuria protobuf failus kataloge `generated/`. Po atnaujinimo paleiskite ją dar kartą. Testai: `pip install pytest`, tada `python -m pytest -q`.
 
 ## Paleidimas be Zenoh
 
 Tiesiai iš sensoriaus į TAK Server ir SitaWare HQ:
 
 ```sh
-export PYTHONPATH=control:generated
-.venv/bin/python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
+python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
 ```
 
 - `ROUTE@SOURCE` yra maršruto įvardytas socket'as (`cat48@udp_listen`) arba bet kuriam maršrutui `tcp_listen:PORT` / `udp_listen:PORT`.
@@ -55,7 +72,7 @@ Visi nustatymai yra faile [docs/running.md](docs/running.md). Išbandyta tik su 
 ## Paleidimas su Zenoh
 
 ```sh
-.venv/bin/python main.py cot cat48@zenoh
+python main.py cot cat48@zenoh
 ```
 
 Programa jungiasi prie `ZENOH_LOCAL_ENDPOINT` (numatytasis `tcp/127.0.0.1:7448`) ir kiekvieną takelį skelbia JSON, SAPIENT ir protobuf formatais.

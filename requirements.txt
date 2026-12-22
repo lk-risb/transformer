@@ -2,3 +2,4 @@ eclipse-zenoh==1.9.0
 defusedxml==0.7.1
 protobuf==7.35.1
 grpcio-tools==1.82.1
+tzdata==2026.6; sys_platform == "win32"      # Windows has no time zone files

@@ -30,20 +30,37 @@ Python 3.11 or newer.
 ```sh
 git clone https://github.com/lk-risb/transformer.git
 cd transformer
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt pytest
-.venv/bin/pytest -q
 ```
 
-The first test run builds the protobuf bindings in `generated/`.
+Linux and macOS:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+```
+
+Windows (PowerShell):
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+Then, on every system:
+
+```sh
+pip install -r requirements.txt
+python tools/generate_protobuf.py
+```
+
+The second command builds the protobuf bindings in `generated/`. Run it again after an update. To test: `pip install pytest`, then `python -m pytest -q`.
 
 ## Run without Zenoh
 
 Straight from a sensor to TAK Server and SitaWare HQ:
 
 ```sh
-export PYTHONPATH=control:generated
-.venv/bin/python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
+python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
 ```
 
 - `ROUTE@SOURCE` is a socket the route names (`cat48@udp_listen`), or `tcp_listen:PORT` / `udp_listen:PORT` for any route.
@@ -55,7 +72,7 @@ Every setting is in [docs/running.md](docs/running.md). Tested against stand-ins
 ## Run on Zenoh
 
 ```sh
-.venv/bin/python main.py cot cat48@zenoh
+python main.py cot cat48@zenoh
 ```
 
 It connects to `ZENOH_LOCAL_ENDPOINT` (default `tcp/127.0.0.1:7448`) and publishes each track as JSON, SAPIENT and protobuf.

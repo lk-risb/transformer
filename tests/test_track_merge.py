@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -120,5 +121,5 @@ assert "zenoh" not in sys.modules
 print("ok")
 """
     root = pathlib.Path(importlib.import_module("translator").__file__).resolve().parent
-    done = subprocess.run([sys.executable, "-c", script], text=True, capture_output=True, env={"PYTHONPATH": f"{root}:{root}/control", "PATH": "/usr/bin:/bin"})
+    done = subprocess.run([sys.executable, "-c", script], text=True, capture_output=True, env=dict(os.environ, PYTHONPATH=str(root)))
     assert done.returncode == 0 and "ok" in done.stdout, done.stderr
