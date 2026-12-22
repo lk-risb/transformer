@@ -18,7 +18,7 @@
 A route (a `.route.json` file) says which source to read, which protocol module decodes it, which checks run and where the result goes.
 Lietuviškai: [README.lt.md](README.lt.md).
 
-**Protocols:** ASTERIX (27 categories), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML and JSON), NVG 2.0, CAP, GeoJSON, JSON,
+**Protocols:** ASTERIX (28 categories), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML and JSON), NVG 2.0, CAP, GeoJSON, JSON,
 MQTT JSON, AARTOS, mission routes, sensor health, camera sites.
 
 ## Install

@@ -18,7 +18,7 @@
 Maršrutas (`.route.json` failas) nurodo, kokį šaltinį skaityti, kuris protokolo modulis jį dekoduoja, kokios patikros vykdomos ir kur keliauja
 rezultatas. In English: [README.md](README.md).
 
-**Protokolai:** ASTERIX (27 kategorijos), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML ir JSON), NVG 2.0, CAP, GeoJSON, JSON,
+**Protokolai:** ASTERIX (28 kategorijos), SAPIENT BSI Flex 335 v2, STANAG 4586 / 4607 / 4609 / 5516, NFFI, FFI, TAK CoT (XML ir JSON), NVG 2.0, CAP, GeoJSON, JSON,
 MQTT JSON, AARTOS, misijų maršrutai, sensorių būsena, kamerų vietos.
 
 ## Diegimas
