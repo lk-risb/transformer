@@ -51,3 +51,9 @@ def test_raw_json_becomes_a_track_through_a_route():
     finally:
         other.close()
         translator_session.close()
+
+
+def test_a_program_does_not_search_the_network_for_routers():
+    """It is told which router to use. A search would open a multicast port on every network card."""
+    from protocols.vendors.random.gateway import make_config
+    assert make_config("tcp/127.0.0.1:7448").get_json("scouting/multicast/enabled") == "false"
