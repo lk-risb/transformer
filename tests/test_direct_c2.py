@@ -106,8 +106,11 @@ class FakeTak:
             try:
                 data = conn.recv(65536)
             except OSError:
-                return
-            if not data:
+                data = b""
+            if not data:                             # gone: nothing more is sent to it, or Windows refuses the write
+                with self.lock:
+                    self.clients.remove(conn)
+                conn.close()
                 return
             with self.lock:
                 self.received[conn].extend(data)
