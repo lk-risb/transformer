@@ -1,7 +1,7 @@
 """c2: direct mode's connections to the C2 systems themselves (TAK Server, SitaWare HQ), with no Zenoh and no router in the path.
 
 The engine publishes a decoded record through `publish_dual(session, topic, record, message, ...)` and `session.put(...)`; in direct mode the
-"session" is a `Fanout` that hands each record to the C2 sinks (tak.TakSink, sitaware.NvgSink) instead of a router. How a marker looks is the
+"session" is a `Fanout` that hands each record to the C2 sinks (tak.TakSink, sitaware.NvgSink, force.ForceSink) instead of a router. How a marker looks is the
 same layer code every deployment uses (layers/vendors/tak/tak_layer.py, layers/vendors/sitaware/sitaware_layer.py); this package is the glue.
 
 The topic a record gets from its route (`<root>/<domain>/<source>/<affiliation>/<entity>`) is kept: the layers choose the CoT type and the

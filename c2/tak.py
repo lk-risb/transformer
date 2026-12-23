@@ -13,11 +13,15 @@ them back would hide every radar track for good.
 In (`TakSource`): a second connection to TAK Server's streaming port, for reading. The bytes are cut into whole
 <event> frames and decoded by the `cot` route (protocols/vendors/tak/cot.py) through the engine, so its checks run as on any source; every
 record is stamped `_ingress: tak_server`. CoT this system sent that TAK reflects back is dropped by cot.py (detail/efdi role fabric-export).
+TAK Server says a marker or a drawing once, when it is made: `TakStream` keeps them (in a file too), repeats them until their own stale time and
+takes them away when a TAK user deletes them. A day after TAK last said one it ends: its deletion may have been missed.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import socket
 import ssl
 import threading
@@ -29,7 +33,8 @@ from layers.vendors.tak.tak_layer import (
     _course, _delete_point_cot, _extrapolate_pos, cot_type_for,
     _radar_cot_type, _radar_status, _radar_status_lock, _speed_ms, _uid, shape_cots, track_to_cot,
 )
-from protocols.vendors.random import finite
+from protocols.vendors.random import finite, ground_unit
+from protocols.vendors.random.radar_privacy import state_dir
 from protocols.vendors.random.tak_transport import TcpSender, _enable_keepalive
 from protocols.vendors.tak import cot
 from translator import engine
@@ -210,11 +215,102 @@ class TakSink:
 
 # --- TAK Server -> records ---
 
-class CotStream:
-    """cot.py as a stream protocol: TAK Server sends events back to back on one connection, cot.py reads one event."""
+class CotEvent:
+    """cot.py for what TAK Server sends: positions and markers, and the shapes of the drawing tools."""
 
-    decode = staticmethod(cot.decode)
+    @staticmethod
+    def decode(data: bytes, origin: str = "") -> list:
+        found = cot.decode(data, origin)
+        if found:
+            return found
+        event = cot._parse_event_xml(data.decode("utf-8", "replace"))
+        shape = cot.drawing(event, origin) if event is not None else None
+        return [(shape, dict(cot.OVERLAY_HINTS))] if shape else []
+
+
+class TakStream:
+    """TAK Server's stream as a protocol of the engine: events back to back on one connection, and what they mean for the events before them."""
+
     split_frames = staticmethod(cot.split_frames)
+    MAX_KEPT = 10000                                 # the oldest goes when there are more
+    SAVE_S = 5.0                                     # at most this often to disk: a feed of moving markers changes all the time
+
+    def __init__(self, path: str) -> None:
+        self.path, self.changed = path, False
+        self.placed: dict[str, tuple[str, float]] = {}       # uid of a marker or drawing -> (its event, when it ends)
+        self.users: dict[str, bytes] = {}                    # uid of a TAK user -> its last event
+        self.alarms: dict[str, tuple[str, float]] = {}       # uid of a TAK user -> (its open emergency, when it ends)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                self.placed = {str(uid): (str(frame), float(until)) for uid, (frame, until) in json.load(handle).items()}
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            print("TAK in: {} not read: {}".format(path, exc), flush=True)
+
+    def new_decoder(self, _options: dict) -> "TakStream":
+        return self
+
+    def decode(self, data: bytes, origin: str = "") -> list:
+        event = cot._parse_event_xml(data.decode("utf-8", "replace"))
+        if event is None:
+            return []
+        alarm, gone = cot.emergency(event), cot.deleted_uid(event)
+        if alarm:
+            uid, text = alarm
+            self.alarms.pop(uid, None)
+            if text:                                 # nobody cancels a geofence alarm: it ends by itself; a call for help stands until its cancel
+                until = cot._parse_time(event.get("stale")) if event.get("type") == "b-a-g" else None
+                self._keep(self.alarms, uid, (text, until or time.time() + cot.DRAWING_LIFE_S))
+            if not (event.get("type") or "").startswith("a-"):
+                data = self.users.get(uid, b"")      # an alarm of its own: the user is shown with it now, not at the next position
+        if gone:
+            return self._deleted(gone, origin)
+        found = CotEvent.decode(data, origin)
+        for record, _hints in found:
+            uid = str(record["uid"])
+            if ground_unit.is_tak_client(record):
+                self._keep(self.users, uid, data)
+                self.changed |= self.placed.pop(uid, None) is not None      # its first event did not say that it is a client
+                text, until = self.alarms.get(uid, ("", 0.0))
+                if until > time.time():
+                    record["emergency_str"] = text
+            else:
+                life = min(finite.number(record.get("stale_s")) or 300.0, cot.DRAWING_LIFE_S)     # its delete is missed while we are not connected
+                self._keep(self.placed, uid, (data.decode("utf-8", "replace"), time.time() + life))
+                self.changed = True
+        return found
+
+    def _keep(self, where: dict, uid: str, value) -> None:
+        where.pop(uid, None)                         # the last one heard stands last
+        where[uid] = value
+        if len(where) > self.MAX_KEPT:
+            del where[next(iter(where))]
+
+    def _deleted(self, uid: str, origin: str) -> list:
+        self.alarms.pop(uid, None)
+        frame = self.users.pop(uid, None) or self.placed.pop(uid, ("", 0.0))[0].encode()
+        self.changed = True
+        return [({"uid": record["uid"], "_delete": True, "_ts": time.time(), "_src": record.get("_src")}, hints)
+                for record, hints in CotEvent.decode(frame, origin)]
+
+    def end(self, now: float) -> None:
+        """Forget what is past its stale time; the sinks do that on their own clock."""
+        ended = [uid for uid, (_, until) in self.placed.items() if until <= now]
+        for uid in ended:
+            del self.placed[uid]
+        self.changed |= bool(ended)
+
+    def save(self) -> None:
+        self.changed = False
+        try:
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            with open(os.open(self.path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as handle:
+                json.dump(self.placed, handle)
+            os.replace(self.path + ".tmp", self.path)
+        except OSError as exc:
+            self.changed = True                      # again at the next turn
+            print("TAK in: markers and drawings not saved: {}".format(exc), flush=True)
 
 
 def open_tak(host: str, port: int, tls: bool, cert: str | None, key: str | None, ca: str | None, server_name: str | None) -> socket.socket:
@@ -237,14 +333,46 @@ class TakSource:
     """TAK Server's stream -> the `cot` route -> the sinks (stamped `_ingress: tak_server`)."""
 
     def __init__(self, route: dict, root: str, fanout, io: dict, hosts: list[tuple[str, int]], tls: bool = False, cert: str | None = None,
-                 key: str | None = None, ca: str | None = None, server_name: str | None = None, reconnect_s: float = 10.0) -> None:
+                 key: str | None = None, ca: str | None = None, server_name: str | None = None, reconnect_s: float = 10.0,
+                 repeat_s: float = 20.0) -> None:
         route = dict(route, framing="stream", sources={"tak_server": {}})
         self.source = engine.TcpSource(fanout, route["name"], route, root, io, "tak_server")
-        self.source.protocol = CotStream
+        name = re.sub(r"[^A-Za-z0-9.-]", "_", "{}-{}".format(*hosts[0]))
+        self.source.protocol = self.stream = TakStream(os.path.join(state_dir(), "tak-placed-{}.json".format(name)))
+        self.repeat_s = repeat_s
         self.hosts, self.tls, self.cert, self.key, self.ca, self.server_name = hosts, tls, cert, key, ca, server_name
         self.reconnect_s = reconnect_s
 
+    def repeat(self) -> None:
+        """Every marker and drawing again, as TAK Server last said it. One that was deleted meanwhile is not there any more."""
+        source, stream = self.source, self.stream
+        with source.lock:
+            stream.end(time.time())
+            uids = list(stream.placed)
+        for uid in uids:
+            with source.lock:                        # one at a time: the stream must not wait for all of them
+                frame = stream.placed.get(uid, ("", 0.0))[0].encode()
+                for topic, record, spec in engine.process(source.route, "tak", frame, source.root, source.stages, CotEvent, specs=True,
+                                                          transforms=source.transforms):
+                    engine.publish(source.session, topic, record, spec, None, source.io["publish_dual"])
+
+    def _repeat_loop(self) -> None:
+        repeated = saved = 0.0
+        while True:
+            try:
+                if time.monotonic() - repeated >= self.repeat_s:
+                    repeated = time.monotonic()
+                    self.repeat()
+                if self.stream.changed and time.monotonic() - saved >= self.stream.SAVE_S:
+                    saved = time.monotonic()
+                    with self.source.lock:
+                        self.stream.save()
+            except Exception as exc:  # noqa: BLE001 — one marker must not end the repeating of the others for good
+                print("TAK in: repeat error: {}: {}".format(type(exc).__name__, exc), flush=True)
+            time.sleep(1)
+
     def run(self) -> None:
+        threading.Thread(target=self._repeat_loop, name="tak-repeat", daemon=True).start()
         index = 0
         while True:
             host, port = self.hosts[index % len(self.hosts)]

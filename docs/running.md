@@ -18,8 +18,7 @@ generated/           protobuf bindings, built on the first test run, not committ
 
 ## Direct to TAK and SitaWare
 
-`python direct.py ROUTE@SOURCE ... --to tak,sitaware [--from tak,sitaware] [--merge]` works with no Zenoh and no router. TAK users (devices with a position) do not reach SitaWare this way: SitaWare takes force
-tracking over NFFI/FFI, which direct mode does not have. Example, radar
+`python direct.py ROUTE@SOURCE ... --to tak,sitaware,nffi [--from tak,sitaware] [--merge]` works with no Zenoh and no router. Example, radar
 plots in and TAK out: `TAK_HOST=tak.example.org TAK_CA=ca.pem TAK_CERT=cert.pem TAK_KEY=key.pem python direct.py cat48@udp_listen:50048 --to tak`.
 In Windows PowerShell set each one first: `$env:TAK_HOST = "tak.example.org"`
 
@@ -32,7 +31,24 @@ In Windows PowerShell set each one first: `$env:TAK_HOST = "tak.example.org"`
 | `SITAWARE_HQ_NVG_BIND`, `_PORT`, `_PATH` | the NVG feed SitaWare pulls | `127.0.0.1`, `8088`, `/nvg` |
 | `SITAWARE_HQ_NVG_USER`, `_PASS`, `_TLS_CERT`, `_TLS_KEY` | login and certificate of that feed | none: refused unless you allow it by name |
 | `SITAWARE_NVG_EXPORT_URL_FILE`, `SITAWARE_NVG_CA_FILE` | SitaWare's NVG export for `--from sitaware`: the file holding its address (the address is a password: `chmod 600`, or on Windows access for you alone) | none |
-| `POD_STATE_DIR` | where radar positions and counters are kept | `~/.local/state/efdi-transformer` |
+| `SITAWARE_FORCE_CONNECT` | for `--to nffi` or `--to ffi`: the `host:port` where SitaWare's IP1 Client waits | none |
+| `SITAWARE_FORCE_SYSTEM`, `SITAWARE_FORCE_COUNTRY` | the source system and the three-letter country in each force track | `TAK`, `XXX` |
+| `SITAWARE_NFFI_VERSION`, `SITAWARE_FFI_SYMBOLS` | `1.3` or `1.4`; `APP-6(B)` or `APP-6(D)` | `1.3`, `APP-6(B)` |
+| `POD_STATE_DIR` | where radar positions, counters and the markers and drawings of TAK are kept | `~/.local/state/efdi-transformer` |
+
+### TAK Server and SitaWare together
+
+`python direct.py --from tak,sitaware --to tak,sitaware,nffi` joins the two:
+
+| In TAK | In SitaWare |
+|---|---|
+| a friendly user (a device with a position) | a force track, over NFFI or FFI; a user of another side is not sent |
+| a marker or a drawing | an object of the NVG feed, until a TAK user deletes it, it is stale, or a day has passed |
+| a marker or a drawing | an object of an exported SitaWare layer, until it is removed there |
+
+In SitaWare: add an NVG Import Subscription with the address of the feed, add an IP1 Client in the NFFI and FFI manager (its port is the one in
+`SITAWARE_FORCE_CONNECT`), and make an NVG export of the layers TAK users must see. Do not export the layer that shows the force tracks: each TAK user would come
+back to TAK as a second marker. NFFI and FFI have no login and no encryption: use a VPN.
 
 A source that fails (port in use, crash) stops the program or is named at start: run it under systemd or another supervisor.
 

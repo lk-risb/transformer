@@ -404,6 +404,26 @@ def deleted_uid(event: ET.Element) -> str | None:
     return None
 
 
+EMERGENCY_TYPES = {"b-a-o-tbl": "911 ALERT", "b-a-o-pan": "RING THE BELL", "b-a-o-opn": "IN CONTACT", "b-a-o-c": "TROOPS IN CONTACT",
+                   "b-a-g": "GEOFENCE BREACH"}
+
+
+def emergency(event: ET.Element) -> tuple[str, str | None] | None:
+    """(uid of the user, text) of a TAK emergency, text None when it is cancelled; None for any other event. TAK sends an emergency as an event of
+    its own beside the user's position: a p-p link names the user, or its uid is the user's with -9-1-1 behind it."""
+    cot_type, detail = _text(event.get("type")) or "", _child(event, "detail")
+    marker = _child(detail, "emergency")
+    if marker is None and cot_type != "b-a-o-can" and cot_type not in EMERGENCY_TYPES:
+        return None
+    links = [link.get("uid") for link in (detail if detail is not None else []) if _local_name(link.tag) == "link" and link.get("relation") == "p-p"]
+    uid = next(filter(None, links), None) or (_text(event.get("uid")) or "").removesuffix("-9-1-1")
+    if not uid:
+        return None
+    if cot_type == "b-a-o-can" or (marker is not None and (marker.get("cancel") or "").lower() == "true"):
+        return uid, None
+    return uid, _text((marker.get("type") if marker is not None else "") or EMERGENCY_TYPES.get(cot_type), 48) or "ALERT"
+
+
 def decode(data: bytes, origin: str = "") -> list:
     """[(record, hints)] for one CoT event; [] when it is not a track."""
     event = _parse_event_xml(data.decode("utf-8", "replace"))

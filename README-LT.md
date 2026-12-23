@@ -65,6 +65,7 @@ python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
 
 - `ROUTE@SOURCE` yra maršruto įvardytas socket'as (`cat48@udp_listen`) arba bet kuriam maršrutui `tcp_listen:PORT` / `udp_listen:PORT`.
 - `--from tak,sitaware` duomenis iš jų ir skaito. Niekas negrįžta į sistemą, iš kurios atėjo.
+- `--to nffi` (arba `ffi`) siunčia TAK naudotojus į SitaWare kaip pajėgų sekimo takelius. NVG sraute jų nebūna.
 - `--merge` vienam objektui duoda vieną žymeklį: du radarai mato tą patį taikinį arba radaro takelis ir orlaivis turi tą patį ICAO adresą ar squawk'ą.
 
 Visi nustatymai yra faile [docs/running.md](docs/running.md). Išbandyta tik su pakaitalais, ne su tikru TAK Server ar SitaWare HQ.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """direct.py: the transformer straight to the C2 systems, TAK Server and SitaWare HQ, with no Zenoh and no router in the path.
 
-    direct.py [ROUTE@SOURCE ...] --to tak,sitaware [--from tak,sitaware] [--merge] [-v]
+    direct.py [ROUTE@SOURCE ...] --to tak,sitaware,nffi [--from tak,sitaware] [--merge] [-v]
 
 ROUTE@SOURCE runs a route from a socket: a source the route itself names (`sapient@tcp_listen`, `cat48@udp_listen`, configured by that
 route's own variables), or, for any route, `tcp_listen:PORT` / `udp_listen:PORT` (`generic_json@udp_listen:5500`), bound to DIRECT_BIND
@@ -9,11 +9,12 @@ route's own variables), or, for any route, `tcp_listen:PORT` / `udp_listen:PORT`
 @SOURCE uses the socket source its variables configure. Such a generic source has `message` framing unless the route has its own: one
 datagram (or one read from a TCP connection) is one message, so send JSON over UDP or one message per connection.
 
---to names where every decoded record goes: `tak` (CoT to TAK Server) and/or `sitaware` (the NVG 2.0 feed SitaWare pulls).
+--to names where every decoded record goes: `tak` (CoT to TAK Server), `sitaware` (the NVG 2.0 feed SitaWare pulls) and, for TAK users,
+`nffi` or `ffi` (force tracks to SitaWare's IP1 Client).
 --from adds the C2 systems as sources: `tak` (TAK Server's stream, through the `cot` route) and/or `sitaware` (SitaWare's NVG export,
-through the `nvg` route), so SitaWare -> TAK and TAK markers -> SitaWare work without anything else. A record never goes back to the C2 system
-it came from. TAK users (devices with a position) do NOT reach SitaWare in direct mode: SitaWare takes force tracking over NFFI/FFI, which direct
-mode does not have. --merge draws one marker for one object: two radars that see the same target, and radar with ADS-B by ICAO address or squawk
+through the `nvg` route), so SitaWare -> TAK and TAK -> SitaWare work without anything else. A record never goes back to the C2 system it came
+from. A TAK user of TAK Server is a force track in SitaWare: it goes out with `nffi` or `ffi` when it is friendly, and is never in the NVG feed.
+--merge draws one marker for one object: two radars that see the same target, and radar with ADS-B by ICAO address or squawk
 (fusion/track_merge.py). The settings (environment) are listed in README.md, "Direct to TAK and SitaWare".
 
 Zenoh is never imported: the engine's sources and outputs are given a `c2.Fanout` in place of a session, and translator/fabric.py loads
@@ -73,9 +74,33 @@ def make_sinks(names: list[str], verbose: bool) -> list:
                                  allow_insecure_http=_true("SITAWARE_HQ_NVG_ALLOW_INSECURE_HTTP"), tls_cert=_env("SITAWARE_HQ_NVG_TLS_CERT"),
                                  tls_key=_env("SITAWARE_HQ_NVG_TLS_KEY"), stale_s=float(_env("SITAWARE_HQ_NVG_STALE_S", "120")),
                                  max_tracks=int(_env("SITAWARE_HQ_NVG_MAX_TRACKS", "10000")), verbose=verbose))
+        elif name in ("nffi", "ffi"):
+            from layers.vendors.sitaware.force_tracks import Sender
+            from translator.c2.force import ForceSink
+            sinks.append(ForceSink(name, Sender(system=_env("SITAWARE_FORCE_SYSTEM", "TAK"), country=_env("SITAWARE_FORCE_COUNTRY", "XXX").upper(),
+                                                version=_env("SITAWARE_NFFI_VERSION", "1.3"), symbols=_env("SITAWARE_FFI_SYMBOLS", "APP-6(B)")),
+                                   _addresses("SITAWARE_FORCE_CONNECT"), stale_s=float(_env("SITAWARE_FORCE_STALE_S", "600")),
+                                   refresh_s=float(_env("SITAWARE_FORCE_REFRESH_S", "30")),
+                                   reconnect_s=float(_env("SITAWARE_FORCE_RECONNECT_S", "10"))))
         else:
-            raise SystemExit("--to takes tak and/or sitaware, not {!r}".format(name))
+            raise SystemExit("--to takes tak, sitaware, nffi and ffi, not {!r}".format(name))
     return sinks
+
+
+def _addresses(name: str) -> list[tuple[str, int]]:
+    """host:port, or several with commas."""
+    found = []
+    for item in filter(None, _env(name).replace(" ", "").split(",")):
+        host, _, port = item.rpartition(":")
+        host = host.strip("[]")
+        try:
+            host.encode("idna")                      # what the connection does: a name it refuses would end the sink's thread later
+            if not host or not port.isdigit() or not 0 < int(port) < 65536:
+                raise ValueError
+        except ValueError:
+            raise SystemExit("{}: {!r} is not host:port".format(name, item)) from None
+        found.append((host, int(port)))
+    return found
 
 
 def socket_route(routes: dict, item: str) -> tuple[str, dict, str]:
@@ -100,7 +125,7 @@ def socket_route(routes: dict, item: str) -> tuple[str, dict, str]:
 def run(argv=None) -> None:
     parser = argparse.ArgumentParser(description="Routes and C2 systems straight to TAK Server and SitaWare HQ, no Zenoh")
     parser.add_argument("routes", nargs="*", metavar="ROUTE@SOURCE")
-    parser.add_argument("--to", required=True, help="tak,sitaware: where the records go")
+    parser.add_argument("--to", required=True, help="tak, sitaware, nffi or ffi: where the records go")
     parser.add_argument("--from", dest="sources", default="", help="tak,sitaware: the C2 systems that are sources too")
     parser.add_argument("--merge", action="store_true", help="one marker for one object seen by several sources")
     parser.add_argument("--verbose", "-v", action="store_true")
@@ -108,6 +133,8 @@ def run(argv=None) -> None:
     engine.plain_output()
     sink_names = [name.strip() for name in args.to.split(",") if name.strip()]
     c2_sources = [name.strip() for name in args.sources.split(",") if name.strip()]
+    if "nffi" in sink_names and "ffi" in sink_names:
+        raise SystemExit("--to takes one of nffi and ffi: with both SitaWare would get every TAK user twice")
     if not args.routes and not c2_sources:
         raise SystemExit("name at least one ROUTE@SOURCE or --from tak/sitaware")
     for name in c2_sources:
@@ -138,7 +165,8 @@ def run(argv=None) -> None:
                                  _hosts(port, "TAK_INGEST_HOST", "TAK_HOST", "TAK_HOST_FALLBACK"), tls=tls,
                                  cert=_env("TAK_INGEST_CERT") or _env("TAK_CERT") or None, key=_env("TAK_INGEST_KEY") or _env("TAK_KEY") or None,
                                  ca=ca or None, server_name=_env("TAK_TLS_SERVER_NAME") or None,
-                                 reconnect_s=float(_env("TAK_COT_RECONNECT_S", "10"))).run)
+                                 reconnect_s=float(_env("TAK_COT_RECONNECT_S", "10")),
+                                 repeat_s=float(_env("TAK_REPEAT_S", "20"))).run)
     if "sitaware" in c2_sources:
         from translator.c2.sitaware import NvgExportSource, read_export_url
         path = _env("SITAWARE_NVG_EXPORT_URL_FILE")

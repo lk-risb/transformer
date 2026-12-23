@@ -502,3 +502,170 @@ def test_sitaware_export_reaches_tak_not_the_feed_and_a_vanished_object_is_retra
     output = run.stop()
     assert export.token not in output                                          # the export URL is a password
     assert "HTTP 500" in output
+
+
+# --- TAK Server and SitaWare, both ways: what the TAK-to-SW bridge is ---
+
+def tak_user(uid: str, callsign: str, extra: str = "") -> bytes:
+    return cot_event(uid, "a-f-G-U-C", 54.2, 25.3, callsign).replace(
+        b"</detail>", ('<takv platform="ATAK-CIV" device="PHONE"/><__group name="Cyan" role="Medic"/>' + extra + "</detail>").encode())
+
+
+def tak_drawing(uid: str) -> bytes:
+    points = "".join('<link point="{},{}"/>'.format(*point) for point in ((54.0, 25.0), (54.1, 25.2), (54.4, 25.1), (54.0, 25.0)))
+    return cot_event(uid, "u-d-f", 54.1, 25.1, "AREA").replace(b"</detail>", points.encode() + b'<strokeColor value="-65536"/></detail>')
+
+
+def tak_delete(uid: str) -> bytes:
+    return cot_event("DEL-" + uid, "t-x-d-d", 0, 0, "").replace(b"</detail>", '<link uid="{}" relation="none" type="none"/></detail>'.format(uid).encode())
+
+
+def tak_alarm(uid: str, cancel: bool = False) -> bytes:
+    marker = '<emergency cancel="true">A</emergency>' if cancel else '<emergency type="911 Alert">A</emergency>'
+    return cot_event(uid + "-9-1-1", "b-a-o-can" if cancel else "b-a-o-tbl", 54.2, 25.3, "A").replace(
+        b"</detail>", ('<link uid="{}" relation="p-p" type="a-f-G-U-C"/>'.format(uid) + marker + "</detail>").encode())
+
+
+class FakeIp1:
+    """SitaWare's IP1 Client: it waits on a port; every connection's bytes are kept."""
+
+    def __init__(self):
+        self.server = socket.create_server(("127.0.0.1", 0))
+        self.port, self.data = self.server.getsockname()[1], bytearray()
+        threading.Thread(target=self._accept, daemon=True).start()
+
+    def _accept(self):
+        while True:
+            try:
+                sock = self.server.accept()[0]
+            except OSError:
+                return
+            threading.Thread(target=self._read, args=(sock,), daemon=True).start()
+
+    def _read(self, sock):
+        while chunk := sock.recv(65536):
+            self.data.extend(chunk)
+
+    def close(self):
+        self.server.close()
+
+
+@pytest.mark.parametrize("message", ["nffi", "ffi"])
+def test_tak_to_sitaware_users_as_force_tracks_the_rest_in_the_feed(started, tmp_path, message):
+    tak, ip1, feed_port = FakeTak(), FakeIp1(), free_port()
+    env = {"TAK_HOST": "127.0.0.1", "TAK_PORT": str(tak.port), "TAK_TLS": "0", "TAK_COT_RECONNECT_S": "1", "TAK_REPEAT_S": "1",
+           "SITAWARE_HQ_NVG_PORT": str(feed_port), "SITAWARE_HQ_NVG_ALLOW_ANONYMOUS": "1", "SITAWARE_HQ_NVG_STALE_S": "3",
+           "SITAWARE_FORCE_CONNECT": "127.0.0.1:{}".format(ip1.port), "SITAWARE_FORCE_RECONNECT_S": "1", "POD_STATE_DIR": str(tmp_path)}
+    args = ["--from", "tak", "--to", "sitaware," + message]
+
+    def feed():
+        return get_feed(feed_port)[1]
+
+    run = started(args, env)
+    try:
+        wait_for(lambda: tak.clients and get_feed(feed_port)[0] == 200, what=lambda: "the start\n" + run.output)
+        tak.send_all(tak_user("ANDROID-1", "ALPHA") + cot_event("MARK-1", "a-h-G-U-C", 54.3, 25.4, "TANK") + tak_drawing("DRAW-1"))
+        wait_for(lambda: b"ANDROID-1" in ip1.data, what=lambda: "the user as a force track\n" + run.output)
+        wait_for(lambda: b"TANK" in feed() and b"AREA" in feed(), what=lambda: "the marker and the drawing in the feed\n" + run.output)
+        assert b"ALPHA" not in feed() and b"TANK" not in ip1.data and b"AREA" not in ip1.data
+        assert ip1.data[0] == (0x04 if message == "nffi" else 0x14)
+
+        if message == "nffi":
+            tak.send_all(tak_alarm("ANDROID-1"))                              # shown now, not at the user's next position
+            wait_for(lambda: b"EMERGENCY 911 ALERT" in ip1.data, what=lambda: "the emergency\n" + run.output)
+            ip1.data.clear()
+            tak.send_all(tak_alarm("ANDROID-1", cancel=True))
+            wait_for(lambda: b"ANDROID-1" in ip1.data, what=lambda: "the cancelled emergency\n" + run.output)
+            assert b"EMERGENCY" not in ip1.data
+
+        time.sleep(4)                                                         # TAK says a marker once; the feed forgets after 3 s here
+        assert b"TANK" in feed() and b"AREA" in feed(), run.output
+        run.stop()
+        run = started(args, env)                                              # TAK Server does not send them again after a restart
+        wait_for(lambda: b"TANK" in feed() and b"AREA" in feed(), what=lambda: "both after a restart\n" + run.output)
+
+        wait_for(lambda: tak.clients, what="the reading connection")
+        time.sleep(1)
+        tak.send_all(tak_delete("MARK-1") + tak_delete("DRAW-1"))
+        wait_for(lambda: b"TANK" not in feed() and b"AREA" not in feed(), what=lambda: "both deleted\n" + run.output)
+        time.sleep(2)
+        assert b"TANK" not in feed()                                          # and not repeated
+    finally:
+        tak.close()
+        ip1.close()
+
+
+@pytest.mark.parametrize("to,connect,reason", [("nffi", "", "SITAWARE_FORCE_CONNECT"), ("nffi", "no-port", "SITAWARE_FORCE_CONNECT"),
+                                              ("nffi,ffi", "127.0.0.1:9", "one of nffi and ffi")])
+def test_force_tracks_need_an_address_and_one_kind_of_message(to, connect, reason):
+    done = subprocess.run([sys.executable, "direct.py", "--from", "tak", "--to", to], cwd=ROOT, capture_output=True, text=True, timeout=30,
+                          env={**os.environ, "TAK_TLS": "0", "PYTHONPATH": PYTHONPATH, "SITAWARE_FORCE_CONNECT": connect})
+    assert done.returncode != 0 and reason in done.stderr and "Traceback" not in done.stderr, done.stderr
+
+
+def test_what_tak_placed_is_kept_when_a_save_fails_and_not_for_ever(tmp_path, monkeypatch):
+    from protocols.vendors.tak.cot import DRAWING_LIFE_S
+    from translator.c2.tak import TakStream
+    stream = TakStream(str(tmp_path / "state" / "placed.json"))
+    marker = cot_event("MARK-1", "a-h-G-U-C", 54.3, 25.4, "TANK")
+    year = (datetime.now(timezone.utc) + timedelta(days=365)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    assert stream.decode(re.sub(rb'stale="[^"]*"', 'stale="{}"'.format(year).encode(), marker))
+    assert stream.placed["MARK-1"][1] - time.time() <= DRAWING_LIFE_S + 1          # its deletion can be missed while the bridge is off
+    assert stream.changed
+
+    def refuse(*_):
+        raise PermissionError("in use")                                             # Windows, while another program reads the file
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "replace", refuse)
+        stream.save()
+    assert stream.changed                                                           # tried again at the next turn
+    stream.save()
+    assert not stream.changed and list(TakStream(stream.path).placed) == ["MARK-1"]
+
+
+def placed_stream(tmp_path):
+    from translator.c2.tak import TakStream
+    return TakStream(str(tmp_path / "placed.json"))
+
+
+def test_a_marker_that_moved_is_kept_where_it_is_now(tmp_path):
+    stream = placed_stream(tmp_path)
+    for lat in (54.0, 55.0):
+        stream.decode(cot_event("M1", "a-h-G-U-C", lat, 25.0, "TANK"))
+        assert stream.changed
+        stream.save()
+    assert 'lat="55.0"' in placed_stream(tmp_path).placed["M1"][0]
+
+
+def test_an_object_is_a_user_or_a_marker_never_both(tmp_path):
+    stream = placed_stream(tmp_path)
+    stream.decode(cot_event("U1", "a-f-G-U-C", 54.0, 25.0, "ALPHA"))                # the first event of a client may lack its device and team
+    stream.decode(tak_user("U1", "ALPHA"))
+    assert "U1" in stream.users and "U1" not in stream.placed
+    assert stream.decode(tak_delete("U1"))[0][0]["_delete"] and not stream.users and not stream.placed
+
+
+def test_an_alarm_inside_a_position_does_not_replace_the_position(tmp_path):
+    stream = placed_stream(tmp_path)
+    stream.decode(tak_user("U1", "ALPHA"))
+    moved = tak_user("U1", "ALPHA", '<emergency type="911 Alert">ALPHA</emergency>').replace(b'lat="54.2"', b'lat="55.5"')
+    (record, _), = stream.decode(moved)
+    assert record["lat_deg"] == 55.5 and record["emergency_str"] == "911 Alert"
+
+
+def test_a_geofence_alarm_ends_by_itself_and_a_call_for_help_does_not(tmp_path):
+    past = (datetime.now(timezone.utc) - timedelta(minutes=1)).strftime('stale="%Y-%m-%dT%H:%M:%S.000Z"').encode()
+    old = lambda alarm: re.sub(rb'stale="[^"]*"', past, alarm)   # noqa: E731
+    stream = placed_stream(tmp_path)
+    stream.decode(old(tak_alarm("U1").replace(b"b-a-o-tbl", b"b-a-g")))
+    assert "emergency_str" not in stream.decode(tak_user("U1", "ALPHA"))[0][0]       # nobody cancels a geofence alarm
+    stream.decode(old(tak_alarm("U1")))
+    assert stream.decode(tak_user("U1", "ALPHA"))[0][0]["emergency_str"] == "911 Alert"     # until the user cancels it
+
+
+@pytest.mark.parametrize("address", ["sitaware..example.org:7000", "192.0.2.1:70000", "192.0.2.1:0", "x" * 70 + ".example.org:7000"])
+def test_an_address_that_cannot_exist_is_refused_at_the_start(monkeypatch, address):
+    import direct
+    monkeypatch.setenv("SITAWARE_FORCE_CONNECT", address)
+    with pytest.raises(SystemExit, match="host:port"):
+        direct._addresses("SITAWARE_FORCE_CONNECT")

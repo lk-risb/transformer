@@ -65,6 +65,7 @@ python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
 
 - `ROUTE@SOURCE` is a socket the route names (`cat48@udp_listen`), or `tcp_listen:PORT` / `udp_listen:PORT` for any route.
 - `--from tak,sitaware` reads from them too. Nothing goes back to the system it came from.
+- `--to nffi` (or `ffi`) sends TAK users to SitaWare as force tracks. The NVG feed never holds them.
 - `--merge` gives one marker to one object: two radars on the same target, or a radar track and an aircraft with the same ICAO address or squawk.
 
 Every setting is in [docs/running.md](docs/running.md). Tested against stand-ins only, not against a real TAK Server or SitaWare HQ.

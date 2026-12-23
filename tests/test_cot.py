@@ -2,6 +2,8 @@
 import pathlib
 import sys
 
+import pytest
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "compose"))
 from protocols.vendors.tak import cot  # noqa: E402
 
@@ -49,3 +51,13 @@ def test_the_route_reads_cot_from_a_peer_and_names_the_key_by_domain():
     from translator import engine
     route = engine.load_routes()["cot"]
     assert route["protocol"] == "protocols.vendors.tak.cot" and "{domain}/cot/{affiliation}/{entity}" in route["output"]
+
+
+@pytest.mark.parametrize("cot_type,uid,detail,expected", [
+    ("b-a-o-tbl", "E-1", '<link uid="ANDROID-1" relation="p-p"/><emergency type="911 Alert">A</emergency>', ("ANDROID-1", "911 Alert")),
+    ("b-a-o-opn", "ANDROID-1-9-1-1", "", ("ANDROID-1", "IN CONTACT")),
+    ("b-a-o-can", "ANDROID-1-9-1-1", '<emergency cancel="true"/>', ("ANDROID-1", None)),
+    ("a-f-G-U-C", "ANDROID-1", "", None), ("t-x-d-d", "X", "", None)])
+def test_an_emergency_names_its_user_and_a_cancel_ends_it(cot_type, uid, detail, expected):
+    event = cot._parse_event_xml('<event uid="{}" type="{}"><point lat="1" lon="1"/><detail>{}</detail></event>'.format(uid, cot_type, detail))
+    assert cot.emergency(event) == expected
