@@ -19,7 +19,7 @@ def free_port(kind):
 
 def first_lines(argv, tmp_path, wanted):
     """Start a program with nothing set up for it, from another folder; its output until `wanted` appears (or it ends)."""
-    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "TRANSLATOR_CHECKS_MODULE")}      # a host program names its own checks there
     env.update(PYTHONUNBUFFERED="1", POD_STATE_DIR=str(tmp_path), SITAWARE_HQ_NVG_PORT=str(free_port(socket.SOCK_STREAM)), SITAWARE_HQ_NVG_USER="u", SITAWARE_HQ_NVG_PASS="p" * 16)
     process = subprocess.Popen(argv, cwd=tmp_path, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     timer = threading.Timer(30, process.kill)
