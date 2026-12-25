@@ -27,7 +27,7 @@ import ssl
 import threading
 import time
 
-from layers.vendors.tak import radar_marker
+from layers.vendors.tak import on_change, radar_marker
 from layers.vendors.tak.tak_layer import (
     LAND_STALE_S, _DR_MIN_MS, _DR_TICK_S, _TOPIC_COT,
     _course, _delete_point_cot, _extrapolate_pos, cot_type_for,
@@ -60,6 +60,7 @@ class TakSink:
                  ca: str | None = None, server_name: str | None = None, verbose: bool = False, sender=None) -> None:
         self.sender = sender or TcpSender(hosts, tls=tls, certfile=cert, keyfile=key, cafile=ca, server_name=server_name)
         self.verbose = verbose
+        self.on_change = on_change.OnChange(self.sender)      # what stands still is not sent again and again
         self.lock = threading.Lock()
         self.dr: dict[str, dict] = {}                # uid -> what dead reckoning needs
         self.drawn: set = set()                      # uids sent as drawing-tool shapes (u-d-f): their delete must name that type
@@ -90,9 +91,9 @@ class TakSink:
         events = shape_cots(track, cot_type, stale_s=stale_used)
         if not events:
             return
-        for xml in events:
-            self.sender.send(xml)
         uid = _uid(track)
+        self.on_change.report(uid, track, events, stale_used,
+                              lambda: shape_cots(track, cot_type_for(track, cot_type_or_fn, stale_s)[0], stale_s=stale_used))
         now = time.time()
         with self.lock:
             if 'type="u-d-f"' in events[0][:400]:
@@ -103,13 +104,15 @@ class TakSink:
                 self.marker_seen[uid] = now
             lat, lon = track.get("lat_deg"), track.get("lon_deg")
             if lat is not None and lon is not None and not track.get("_extrap") and track.get("_src") != "AARTOS":
-                self.dr[uid] = {"track": track, "cot_type": cot_type, "stale_s": stale_used, "base_ts": finite.number(track.get("_ts")) or now,
+                self.dr[uid] = {"track": track, "cot_type": cot_type, "stale_s": stale_used, "base_ts": finite.moment(track.get("_ts")) or now,
                                 "base_lat": lat, "base_lon": lon}
         if self.verbose:
             print("CoT {} uid={} src={}".format(cot_type, uid, track.get("_src", "?")), flush=True)
 
     def _delete(self, track: dict) -> None:
         uid = _uid(track)
+        self.on_change.forget(uid)
+        self.on_change.forget(uid + TRAIL_SUFFIX)
         with self.lock:
             drawn = uid in self.drawn or uid.endswith(TRAIL_SUFFIX)
             self.drawn.discard(uid)
@@ -144,9 +147,20 @@ class TakSink:
         if self._radar_ticker is None:
             self._radar_ticker = threading.Thread(target=self._radar_loop, name="tak-radar-beam", daemon=True)
             self._radar_ticker.start()
-        xml = track_to_cot(track, _radar_cot_type(track, civil), stale_s=LAND_STALE_S * 2)
-        if xml:
-            self.sender.send(xml)
+        self._radar_marker(track, civil)
+
+    def _radar_marker(self, status: dict, civil: bool) -> None:
+        def draw() -> list:
+            xml = track_to_cot(status, _radar_cot_type(status, civil), stale_s=LAND_STALE_S * 2)
+            return [xml] if xml else []
+        events = draw()
+        if events:
+            self.on_change.report(_uid(status), status, events, LAND_STALE_S * 2, draw)
+
+    def _radar_keepalive(self, civil: set) -> None:
+        """A silent radar's site marker stays until its hold time ends."""
+        for status in self.radar.due(self.radar_keepalive_s):
+            self._radar_marker(status, radar_marker.radar_key(status) in civil)
 
     # --- on the sink's own clock ---
 
@@ -166,10 +180,7 @@ class TakSink:
                         self.sender.send(xml)
                 if time.time() - last_keepalive >= 1.0:
                     last_keepalive = time.time()
-                    for status in self.radar.due(self.radar_keepalive_s):
-                        xml = track_to_cot(status, _radar_cot_type(status, radar_marker.radar_key(status) in civil), stale_s=LAND_STALE_S * 2)
-                        if xml:
-                            self.sender.send(xml)
+                    self._radar_keepalive(civil)
             except Exception as exc:  # noqa: BLE001 — a display extra must never stop the sink
                 print("radar beam/keepalive error: {}".format(exc), flush=True)
 
@@ -183,6 +194,7 @@ class TakSink:
 
     def _tick(self, now: float) -> None:
         """Retract the trail of a marker no longer sent, and dead-reckon the markers that have not reported since the last tick."""
+        self.on_change.sweep(lambda track: self._delete(dict(track, _delete=True, _ts=now)))
         with self.lock:
             orphans = [uid for uid, sent in self.trail_sent.items()
                        if now - max(self.marker_seen.get(uid[:-len(TRAIL_SUFFIX)], 0.0),
@@ -196,6 +208,7 @@ class TakSink:
                 self.dr.pop(uid)                     # stale on the client: nothing left to move
             items = list(self.dr.items())
         for uid in orphans:
+            self.on_change.forget(uid)
             self.sender.send(_delete_point_cot(uid, now, "u-d-f"))
         for uid, state in items:
             age = now - state["base_ts"]

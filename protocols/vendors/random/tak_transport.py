@@ -75,6 +75,7 @@ class TcpSender:
         self.drop_tak_ingress = True
         self.peer_fingerprint = None          # sha256 of the TAK Server's TLS certificate once connected: the same for every sender, whatever address it dials
         self.gate = None                      # callable -> bool; False = another instance feeds this TAK Server now, so nothing is queued
+        self.connects = 0                     # successful connections so far: a change says that the server may have lost what it was sent
         self._q: "queue.Queue[str]" = queue.Queue(maxsize=TAK_QUEUE_MAX)
         self._bytes = 0                       # bytes waiting in _q
         self._bytes_lock = threading.Lock()
@@ -82,8 +83,8 @@ class TcpSender:
         self._thread = threading.Thread(target=self._run, name="tak-writer", daemon=True)
         self._thread.start()
 
-    def send(self, xml: "str | bytes") -> None:
-        """Queue one event. `bytes` go out exactly as given (plus the line break between events); `str` is encoded as UTF-8."""
+    def send(self, xml: "str | bytes") -> bool:
+        """Queue one event, and say whether it was queued. `bytes` go out exactly as given (plus the line break between events); `str` is encoded as UTF-8."""
         if not self._thread.is_alive() and not self._stop.is_set():
             print("TAK writer thread was not running, restarting it", flush=True)
             self._thread = threading.Thread(target=self._run, name="tak-writer", daemon=True)
@@ -91,17 +92,17 @@ class TcpSender:
         # Hand off to the writer thread; never blocks the caller. On overflow,
         # drop the oldest queued event so the freshest still gets through.
         if self.gate is not None and not self.gate():
-            return
+            return False
         size = len(xml)
         if size > TAK_QUEUE_MAX_BYTES:           # one event alone over the ceiling is never queued, and never costs the others
-            return
+            return False
         while not self._stop.is_set():
             with self._bytes_lock:
                 if self._bytes + size <= TAK_QUEUE_MAX_BYTES:
                     try:
                         self._q.put_nowait(xml)
                         self._bytes += size
-                        return
+                        return True
                     except queue.Full:
                         pass
                 try:
@@ -109,6 +110,7 @@ class TcpSender:
                     self._bytes -= len(dropped)
                 except queue.Empty:
                     self._bytes = 0
+        return False
 
     def _open(self, host: str, port: int) -> socket.socket:
         raw = socket.create_connection((host, port), timeout=SEND_TIMEOUT_S)
@@ -153,6 +155,7 @@ class TcpSender:
                     host, port = self.hosts[idx % len(self.hosts)]
                     try:
                         sock = self._open(host, port)
+                        self.connects += 1
                         print("TAK {} connected → {}:{}".format(
                             "TLS" if self._tls else "TCP", host, port), flush=True)
                     except Exception as exc:     # OSError, ssl.SSLError, ValueError from a bad cert path...

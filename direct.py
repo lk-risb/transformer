@@ -81,7 +81,8 @@ def make_sinks(names: list[str], verbose: bool) -> list:
                                                 version=_env("SITAWARE_NFFI_VERSION", "1.3"), symbols=_env("SITAWARE_FFI_SYMBOLS", "APP-6(B)")),
                                    _addresses("SITAWARE_FORCE_CONNECT"), stale_s=float(_env("SITAWARE_FORCE_STALE_S", "600")),
                                    refresh_s=float(_env("SITAWARE_FORCE_REFRESH_S", "30")),
-                                   reconnect_s=float(_env("SITAWARE_FORCE_RECONNECT_S", "10"))))
+                                   reconnect_s=float(_env("SITAWARE_FORCE_RECONNECT_S", "10")),
+                                   keepalive_s=float(_env("SITAWARE_FORCE_KEEPALIVE_S", "60"))))
         else:
             raise SystemExit("--to takes tak, sitaware, nffi and ffi, not {!r}".format(name))
     return sinks

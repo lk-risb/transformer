@@ -27,14 +27,24 @@ In Windows PowerShell set each one first: `$env:TAK_HOST = "tak.example.org"`
 | `DIRECT_BIND`, `DIRECT_ALLOW_PEERS` | address a `ROUTE@tcp_listen:PORT` or `@udp_listen:PORT` source listens on, and who may send to it | `127.0.0.1`, this machine only |
 | `TAK_HOST`, `TAK_HOST_FALLBACK`, `TAK_PORT` | TAK Server | `127.0.0.1`, none, `8089` |
 | `TAK_TLS`, `TAK_CA`, `TAK_CERT`, `TAK_KEY`, `TAK_TLS_SERVER_NAME` | TLS to TAK Server, both ways; `TAK_CA` is required with TLS | on |
+| `TAK_KEEPALIVE_S` | what does not move is sent on change, and otherwise every this many seconds (`0` = send every report); see below | `60` |
 | `TAK_INGEST_*` | other values for reading from TAK (`HOST`, `PORT`, `TLS`, `CA`, `CERT`, `KEY`) | the ones above |
 | `SITAWARE_HQ_NVG_BIND`, `_PORT`, `_PATH` | the NVG feed SitaWare pulls | `127.0.0.1`, `8088`, `/nvg` |
 | `SITAWARE_HQ_NVG_USER`, `_PASS`, `_TLS_CERT`, `_TLS_KEY` | login and certificate of that feed | none: refused unless you allow it by name |
 | `SITAWARE_NVG_EXPORT_URL_FILE`, `SITAWARE_NVG_CA_FILE` | SitaWare's NVG export for `--from sitaware`: the file holding its address (the address is a password: `chmod 600`, or on Windows access for you alone) | none |
 | `SITAWARE_FORCE_CONNECT` | for `--to nffi` or `--to ffi`: the `host:port` where SitaWare's IP1 Client waits | none |
 | `SITAWARE_FORCE_SYSTEM`, `SITAWARE_FORCE_COUNTRY` | the source system and the three-letter country in each force track | `TAK`, `XXX` |
+| `SITAWARE_FORCE_KEEPALIVE_S` | a user that stands still is sent on change, and otherwise every this many seconds (`0` = like a moving one) | `60` |
 | `SITAWARE_NFFI_VERSION`, `SITAWARE_FFI_SYMBOLS` | `1.3` or `1.4`; `APP-6(B)` or `APP-6(D)` | `1.3`, `APP-6(B)` |
 | `POD_STATE_DIR` | where radar positions, counters and the markers and drawings of TAK are kept | `~/.local/state/efdi-transformer` |
+
+### What does not move
+
+A ground sensor, a radar site or a drawn shape (from its second unchanged report), and any track with no speed (from its third), is held back: TAK Server gets it
+again at once when something a user sees changes (not the clock text of its remarks), after a reconnect, and as a keep-alive every `TAK_KEEPALIVE_S`. It lives three
+keep-alive periods on the clients, or its own stale time if that is longer. When its source is silent for that stale time, it is deleted. A TAK client
+that connects later gets it at the next keep-alive. If the program stops, the object stays until its lifetime ends. Moving tracks and radar beams
+are sent as before.
 
 ### TAK Server and SitaWare together
 

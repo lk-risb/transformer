@@ -5,7 +5,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 
-_LAST_TIME = 253402300800                            # the year 10000: datetime ends there
+_LAST_TIME = 253370764800                            # the year 9999: datetime ends a year later, and a stale time is added to this
 
 
 def number(value) -> float | None:
@@ -17,6 +17,12 @@ def number(value) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return out if math.isfinite(out) else None
+
+
+def moment(value) -> float | None:
+    """`value` as a time in seconds since 1970 that can be written down, else None."""
+    seconds = number(value)
+    return seconds if seconds is not None and 0 < seconds < _LAST_TIME else None
 
 
 def utc(epoch) -> datetime:
@@ -31,7 +37,7 @@ def usable(record: dict) -> bool:
     """Drop every top-level NaN or infinity from the record. False when it states a position that is none: such a record is not published.
 
     A NaN compares as false with everything, so it slips through limits and merge rules, and PostgreSQL refuses the JSON it is written in."""
-    if "_ts" in record and not 0 < (number(record["_ts"]) or 0) < _LAST_TIME:
+    if "_ts" in record and moment(record["_ts"]) is None:
         del record["_ts"]                            # a reader takes "now" for a missing time; an impossible one stops the drawing
     for key in [k for k, v in record.items() if isinstance(v, float) and not math.isfinite(v)]:
         if key in ("lat_deg", "lon_deg"):

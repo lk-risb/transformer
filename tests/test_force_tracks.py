@@ -175,6 +175,34 @@ def test_every_user_is_sent_again_after_a_while(rig):
     wait(lambda: client.received and len(client.received[0]) >= 3, "the refresh")
 
 
+def test_a_standing_user_is_sent_on_change_and_otherwise_only_as_a_keepalive(rig):
+    client, make = rig
+    sink = make(refresh_s=0.05, keepalive_s=1.0)
+    standing = dict(USER, speed_ms=0.0)
+    wait(lambda: client.received, "the connection")
+    for number in range(6):                                             # reports that differ only in their time
+        sink.offer(TOPIC, dict(standing, cot_time_epoch_s=1791885326.0 + number))
+        time.sleep(0.05)
+    assert len(client.received[0]) == 1
+    sink.offer(TOPIC, dict(standing, lat_deg=54.8))                     # what a user sees changed: at once
+    wait(lambda: len(client.received[0]) == 2, "the change", 0.5)
+    wait(lambda: len(client.received[0]) == 3, "the keep-alive", 2)
+    time.sleep(0.3)
+    assert len(client.received[0]) == 3
+    client.connections[0].shutdown(socket.SHUT_RDWR)
+    wait(lambda: len(client.received) == 2 and len(client.received[1]) == 1, "the standing user on a new connection", 0.8)
+
+
+def test_the_direct_keepalive_is_60_s_and_zero_sends_every_report(rig):
+    client, make = rig
+    assert make().keepalive_s == 60
+    every = make(keepalive_s=0)
+    standing = dict(USER, speed_ms=0.0)
+    every.offer(TOPIC, standing)
+    every.offer(TOPIC, standing)
+    assert every.reports == 2
+
+
 def test_only_friendly_tak_users_are_sent_and_a_delete_or_silence_ends_them(rig):
     client, make = rig
     sink = make(stale_s=0.5)

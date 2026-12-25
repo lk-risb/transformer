@@ -68,6 +68,8 @@ python direct.py cat48@udp_listen generic_json@udp_listen:5500 --to tak,sitaware
 - `--to nffi` (arba `ffi`) siunčia TAK naudotojus į SitaWare kaip pajėgų sekimo takelius. NVG sraute jų nebūna.
 - `--merge` vienam objektui duoda vieną žymeklį: du radarai mato tą patį taikinį arba radaro takelis ir orlaivis turi tą patį ICAO adresą ar squawk'ą.
 
+Kas nejuda (antžeminis sensorius, radaro site'as, figūra, track'as be greičio), į TAK Server siunčiama, kai pasikeičia tai, ką mato user'is, po reconnect'o ir kaip keepalive kas `TAK_KEEPALIVE_S` (60, `0` = kiekvienas pranešimas). Toks objektas client'uose gyvena tris keepalive periodus arba savo paties stale laiką, jei šis ilgesnis. Vėliau prisijungęs TAK client'as jį gauna su kitu keepalive.
+
 Visi nustatymai yra faile [docs/running.md](docs/running.md). Išbandyta tik su pakaitalais, ne su tikru TAK Server ar SitaWare HQ.
 
 ## Paleidimas su Zenoh

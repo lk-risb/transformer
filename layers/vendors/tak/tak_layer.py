@@ -601,6 +601,8 @@ def drawable(track: dict) -> dict:
             del out[key]
         else:
             out[key] = value
+    if "_ts" in out and finite.moment(out["_ts"]) is None:
+        del out["_ts"]                               # drawn as now
     return out
 
 
