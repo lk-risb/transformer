@@ -442,7 +442,7 @@ def _format_vertical_rate_fpm(value: object) -> str | None:
     return "{:+.0f} ft/min / {:+.1f} m/s".format(rate_fpm, rate_fpm / 196.85)
 
 
-def _nvg_extended_data(track: dict, uid: str, sidc: str) -> list[tuple[str | None, str, str]]:
+def _nvg_extended_data(track: dict, uid: str, remarks: str) -> list[tuple[str | None, str, str]]:
     """Build an operator-facing NVG attribute card, aligned with TAK remarks.
 
     Returns (section_title_or_None, qname_key, value) rows in emission
@@ -483,7 +483,6 @@ def _nvg_extended_data(track: dict, uid: str, sidc: str) -> list[tuple[str | Non
     # the detailed CAT-34/48/62 radar, IFF, flight-plan, maritime, sensor and
     # weather information instead of maintaining a second divergent field map.
     has_altitude_detail = altitude(track) is not None
-    remarks = _build_remarks(track, _cot_type_for_sidc(sidc))
     for line in remarks.splitlines():
         if line.startswith("─── ") and line.endswith(" ───"):
             section(line[4:-4].strip())
@@ -866,7 +865,8 @@ def track_to_nvg_item(
     # ContentType's sequence (nvg.data.2.0.xsd) is fixed order: metadata?,
     # ExtendedData?, textInfo?, TimeStamp?, TimeSpan? — ExtendedData MUST
     # come before textInfo/TimeStamp/TimeSpan, not after.
-    extended_fields = _nvg_extended_data(track, uid, sidc)
+    remarks = _build_remarks(track, _cot_type_for_sidc(sidc))      # one text: the attribute card's rows and textInfo
+    extended_fields = _nvg_extended_data(track, uid, remarks)
     if extended_fields:
         extended_data = ET.SubElement(
             content, "{%s}ExtendedData" % NVG_NS, {"schemaRef": NVG_SCHEMA_REF}
@@ -897,10 +897,7 @@ def track_to_nvg_item(
                         section_el, "{%s}SimpleData" % NVG_NS, {"key": key}
                     ).text = value
 
-    text_info = _xml_safe_text(
-        _build_remarks(track, _cot_type_for_sidc(sidc)),
-        20_000,
-    )
+    text_info = _xml_safe_text(remarks, 20_000)
     if text_info:
         ET.SubElement(content, "{%s}textInfo" % NVG_NS).text = text_info
     timestamp = _timestamp(track)

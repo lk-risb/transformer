@@ -4,6 +4,9 @@ SitaWare draws the friendly force from these messages, not from an NVG feed. Pur
 force track (ground_unit.is_tak_client); a marker that a user placed is not. Each message stands behind the 16-byte IP1 header. The structure of
 both is what a live SitaWare 6.21 writes itself (docs/references/nffi/NFFI.md); it takes whichever of the two arrives. It draws the letter symbol
 of both; the numeric person symbol of APP-6(D), which only FFI can carry, was accepted there but drawn as a plain frame.
+
+This is the one writer of both messages: direct mode sends them as `nffi` and `ffi` frame them, and the gateway's nffi_layer and ffi_layer take
+the `*_document` forms and frame them by their own settings.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from xml.sax.saxutils import escape
 from protocols.vendors.random import finite, ground_unit
 
 SUBSYSTEM = "TAK"
+XML_DECLARATION = b'<?xml version="1.0" encoding="UTF-8"?>\n'
 ID, TEXT = r"A-Za-z0-9.,:*\-", r"A-Za-z0-9.,:*\- "                       # what the NFFI schema allows in an identifier and in a name
 _SECURITY = {"secPolicyName": "0", "secClassification": "UNCLASSIFIED", "secCategory": "0"}     # as SitaWare writes them
 
@@ -25,9 +29,10 @@ _SECURITY = {"secPolicyName": "0", "secClassification": "UNCLASSIFIED", "secCate
 class Sender:
     """Who sends the tracks, and in which form."""
     system: str                          # the name of the source system in every message
-    country: str = "XXX"                 # three letters
+    country: str | None = "XXX"          # three letters; None leaves the NFFI element out
     version: str = "1.3"                 # of NFFI: 1.3 or 1.4
     symbols: str = "APP-6(B)"            # of FFI: APP-6(B) or APP-6(D)
+    clean_role_first: bool = False       # NFFI remark, the gateway's form: team and role are cleaned before an emergency goes in front
 
 
 def _clean(text, allowed: str, limit: int) -> str:
@@ -70,9 +75,18 @@ def _numeric_symbol(track: dict) -> str:
     return "1003{}{}".format(symbol_set, "0" * 14) if symbol_set else ground_unit.tak_individual_sidc(track.get("cot_type"), track.get("tak_role"))
 
 
-def _framed(message_type: int, body: bytes, when: float) -> bytes:
-    document = b'<?xml version="1.0" encoding="UTF-8"?>\n' + body + b"\n"
-    return (bytes([message_type, 0, 0, 0]) + int(when).to_bytes(4, "big") + b"\x00\x00\x00\x00\x01\x00" + len(document).to_bytes(2, "big") + document)
+def ip1_header(message_type: int, length: int, when: float, system: int = 0, subsystem: int = 0, country: int = 0) -> bytes:
+    """The 16 bytes SitaWare writes in front of each NFFI (type 0x04) or FFI (type 0x14) document; SitaWare 6.21 accepts 0 as the numbers."""
+    return (bytes([message_type, 0, 0, 0]) + int(when).to_bytes(4, "big") + bytes([system, subsystem]) + country.to_bytes(2, "big")
+            + b"\x01\x00" + length.to_bytes(2, "big"))
+
+
+def _framed(message_type: int, found: tuple[bytes, float] | None) -> bytes | None:
+    if found is None:
+        return None
+    body, when = found
+    document = XML_DECLARATION + body + b"\n"
+    return ip1_header(message_type, len(document), when) + document
 
 
 def _force_track(track: dict) -> tuple | None:
@@ -84,7 +98,12 @@ def _force_track(track: dict) -> tuple | None:
 
 
 def nffi(track: dict, sender: Sender, now: float | None = None) -> bytes | None:
-    """One NFFIMessage, or None when the record is no TAK user with a position."""
+    """One NFFIMessage behind its IP1 header, or None when the record is no TAK user with a position."""
+    return _framed(0x04, nffi_document(track, sender, now))
+
+
+def nffi_document(track: dict, sender: Sender, now: float | None = None) -> tuple[bytes, float] | None:
+    """(the NFFIMessage element, the time of the report), or None when the record is no TAK user with a position."""
     found = _force_track(track)
     if found is None:
         return None
@@ -100,7 +119,8 @@ def nffi(track: dict, sender: Sender, now: float | None = None) -> bytes | None:
     positional = sub(node, "positionalData", **_SECURITY)
     source = sub(positional, "trackSource")
     system = sub(source, "sourceSystem")
-    sub(system, "country", sender.country)
+    if sender.country is not None:
+        sub(system, "country", sender.country)
     sub(system, "system", sender.system)
     sub(system, "subsystem", SUBSYSTEM)
     sub(source, "transponderId", uid)
@@ -121,15 +141,17 @@ def nffi(track: dict, sender: Sender, now: float | None = None) -> bytes | None:
         sub(ident, "unitShortName", name)
     emergency = _clean(track.get("emergency_str"), TEXT, 60).strip()
     remarks = " ".join(str(track.get(key) or "") for key in ("tak_team", "tak_role"))
-    if emergency:                                                            # the alert is a flag: its cause goes into the remark
-        remarks = "EMERGENCY {} {}".format(emergency.upper(), remarks)
-    remarks = _clean(remarks, TEXT, 60).strip()
+    cause = "EMERGENCY {} ".format(emergency.upper()) if emergency else ""     # the alert is a flag: its cause goes into the remark
+    if sender.clean_role_first:
+        remarks = (cause + _clean(remarks, TEXT, 60).strip()).strip()[:60]
+    else:
+        remarks = _clean(cause + remarks, TEXT, 60).strip()
     if remarks:
         status = sub(node, "operStatusData")
         if emergency:
             sub(status, "alert", "true")
         sub(status, "remarks", remarks)
-    return _framed(0x04, ET.tostring(root, encoding="utf-8"), when)
+    return ET.tostring(root, encoding="utf-8"), when
 
 
 def _ffi_time(when: float) -> str:
@@ -145,14 +167,19 @@ def _ffi_angle(name: str, value: float, width: int, hemispheres: str) -> str:
 
 
 def ffi(track: dict, sender: Sender, now: float | None = None) -> bytes | None:
-    """One FriendlyForceInformation message, or None when the record is no TAK user with a position."""
+    """One FriendlyForceInformation message behind its IP1 header, or None when the record is no TAK user with a position."""
+    return _framed(0x14, ffi_document(track, sender, now))
+
+
+def ffi_document(track: dict, sender: Sender, now: float | None = None) -> tuple[bytes, float] | None:
+    """(the FriendlyForceInformation element, the time of the report), or None when the record is no TAK user with a position."""
     found = _force_track(track)
     if found is None:
         return None
     now = now or time.time()
     (uid, name, (lat, lon)), when = found, _report_time(track, now)
     label = "<SecurityClassificationExtended>UNCLASSIFIED</SecurityClassificationExtended>"
-    symbol = _numeric_symbol(track) if sender.symbols == "APP-6(D)" else unit_symbol(track)
+    symbol = _numeric_symbol(track) if sender.symbols.upper().startswith("APP-6(D") else unit_symbol(track)
     body = (
         '<mtf:FriendlyForceInformation xmlns:mtf="urn:nato:mtf:app-11(d):1:ffi" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" mtfid="FFI">'
         "<MessageIdentifier><MessageTextFormatIdentifier>FFI</MessageTextFormatIdentifier><Standard>APP-11(D)</Standard><Version>1</Version>"
@@ -170,5 +197,5 @@ def ffi(track: dict, sender: Sender, now: float | None = None) -> bytes | None:
         "</TrackInformation></mtf:FriendlyForceInformation>"
     ).format(country=escape(sender.country), published=_ffi_time(now), label=label, uid=escape(uid), system=escape(sender.system), subsystem=SUBSYSTEM,
              time=_ffi_time(when), lat=_ffi_angle("Latitude", lat, 2, "NS"), lon=_ffi_angle("Longitude", lon, 3, "EW"), symbol=symbol,
-             symbols=sender.symbols, short="<UnitShortName>{}</UnitShortName>".format(escape(name)) if name else "")
-    return _framed(0x14, body.encode("utf-8"), when)
+             symbols=escape(sender.symbols), short="<UnitShortName>{}</UnitShortName>".format(escape(name)) if name else "")
+    return body.encode("utf-8"), when

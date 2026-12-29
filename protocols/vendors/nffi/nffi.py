@@ -303,7 +303,7 @@ def build_nffi(tracks: list[dict], version: str = "1.4", country: str = "", defa
     """One NFFIMessage document (STANAG 5527, version 1.3 or 1.4) with one <track> per track dict, from the keys `parse_nffi` produces (lat_deg, lon_deg,
     geo_alt_m, heading_deg, speed_ms, unit_type, callsign, source_system, source_subsystem, transponder_id, nffi_date_time or ffi_time_epoch_s or _ts, emergency,
     nffi_strength, nffi_status, nffi_sec_policy/classification/category). A track with no usable position is left out; None when none is left. No framing
-    (the SitaWare IP1 header is the SitaWare layer's business, layers/.../nffi_layer.py) and no TAK-only filtering: this is the generic writer."""
+    (the SitaWare IP1 header is the SitaWare layer's business, layers/.../force_tracks.py) and no TAK-only filtering: this is the generic writer."""
     if version not in ("1.3", "1.4"):
         return None
     namespace = "urn:nato:fft:protocols:nffi" + version.replace(".", "")

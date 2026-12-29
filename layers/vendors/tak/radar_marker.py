@@ -73,11 +73,6 @@ class RadarMarkers:
                 entry.pop("status", None)                           # the radar is no longer shown: nothing to keep alive or sweep
         return out
 
-    def forget(self, status: dict) -> None:
-        """The site is no longer shown: nothing to keep alive or sweep."""
-        with self._lock:
-            self._radars.pop(radar_key(status), None)
-
     def forget_where(self, matches) -> None:
         """Forget every radar whose last shown status `matches`: a delete may name it by uid only."""
         with self._lock:

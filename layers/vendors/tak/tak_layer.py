@@ -411,9 +411,7 @@ _GREEN  = (0, 164, 0)     # 2525C neutral green
 _YELLOW = (255, 215, 0)   # 2525C unknown yellow
 _RED    = (220, 20,  20)  # 2525C hostile red
 
-# b64image fallback — used when ATAK doesn't have the iconset installed.
-# ATAK CIV 5.x ignores b64image for recognised 2525C types, so we also set
-# iconsetpath (below) which is honoured regardless of the CoT type.
+# b64image icons. ATAK CIV 5.x ignores b64image for recognised 2525C types.
 #
 # Off by default: WinTAK cannot resolve an icon from b64image alone and both
 # mis-draws and crashes on hover (see track_to_cot). Set COT_USERICON=1 for an
@@ -451,40 +449,6 @@ _COT_ICON_B64 = {
     "a-h-G-I-B-A": _icon_png_b64("circle",   _RED),
     "a-h-G-I-B-O": _icon_png_b64("circle",   _RED),
     "a-h-G-I-B-M": _icon_png_b64("circle",   _RED),
-}
-
-# Primary icon path — references the MIL-STD-2525C iconset pre-installed in
-# ATAK CIV 5.x.  ATAK renders iconsetpath even when CoT type is standard 2525C,
-# giving the correct inner function symbol (plane, ship silhouette) inside the
-# 2525C affiliation frame (arc=air, U=sea, box=ground).
-_ISET = "34ae1613-9645-4222-a9d2-e5f243dea2865"
-_COT_ICONSET = {
-    "a-n-A-C-F":   "{}/Neutral/Air/Fixed Wing.png".format(_ISET),
-    "a-h-A-C-F":   "{}/Hostile/Air/Fixed Wing.png".format(_ISET),
-    "a-f-A-M-F":   "{}/Friendly/Air/Military Fixed Wing.png".format(_ISET),
-    "a-n-A-M-F":   "{}/Neutral/Air/Military Fixed Wing.png".format(_ISET),
-    "a-h-A-M-F":   "{}/Hostile/Air/Military Fixed Wing.png".format(_ISET),
-    "a-u-A":       "{}/Unknown/Air/Military Fixed Wing.png".format(_ISET),
-    "a-u-A-C-F":   "{}/Unknown/Air/Fixed Wing.png".format(_ISET),
-    "a-f-G-E-V-C": "{}/Friendly/Land/Vehicle.png".format(_ISET),
-    "a-n-S-X-L":   "{}/Neutral/Sea/Vessel.png".format(_ISET),
-    "a-h-S-X-L":   "{}/Hostile/Sea/Vessel.png".format(_ISET),
-    "a-u-G":       "{}/Unknown/Land/Generic.png".format(_ISET),
-    "a-n-G-I":     "{}/Neutral/Land/Structure.png".format(_ISET),
-    "a-f-G-I-B-A": "{}/Friendly/Land/Airfield.png".format(_ISET),
-    "a-f-G-I-B-O": "{}/Friendly/Land/Port.png".format(_ISET),
-    "a-f-G-I-B-M": "{}/Friendly/Land/Military Base.png".format(_ISET),
-    "a-n-G-I-B-A": "{}/Neutral/Land/Airfield.png".format(_ISET),
-    "a-n-G-I-B-O": "{}/Neutral/Land/Port.png".format(_ISET),
-    "a-h-G-I-B-A": "{}/Hostile/Land/Airfield.png".format(_ISET),
-    "a-h-G-I-B-O": "{}/Hostile/Land/Port.png".format(_ISET),
-    "a-h-G-I-B-M": "{}/Hostile/Land/Military Base.png".format(_ISET),
-    "a-f-P":       "{}/Friendly/Space/Satellite.png".format(_ISET),
-    "a-f-G-U-C":   "{}/Friendly/Land/Unit.png".format(_ISET),
-    "a-n-G-I-R":   "{}/Neutral/Land/Radio.png".format(_ISET),
-    "a-n-G-E-S-R": "{}/Neutral/Land/Radar.png".format(_ISET),
-    "a-f-G-E-S-R": "{}/Friendly/Land/Radar.png".format(_ISET),
-    "a-h-G-E-S-R": "{}/Hostile/Land/Radar.png".format(_ISET),
 }
 
 def _extrapolate_pos(lat: float, lon: float, speed_ms: float,
